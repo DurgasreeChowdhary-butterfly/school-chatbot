@@ -19,7 +19,9 @@ KEEP_STATUSES = {  # still being followed up: never deleted for age
     "callbacks": ("New",),
 }
 NAMES = {"enquiries": "enquiry", "tickets": "ticket", "callbacks": "callback", "outbox": "email",
-         "chat_sessions": "chat", "unanswered": "unanswered question"}  # unanswered: no numbers or emails
+         "chat_sessions": "chat", "unanswered": "unanswered question",  # unanswered: no numbers or emails
+         "staff_sessions": "expired staff login", "rate_limit_events": "old rate-limit count"}
+RATE_EVENTS_KEEP_SECONDS = 60 * 60  # longer than any rate-limit window (the longest is 15 minutes)
 
 
 def cutoff(months: int, now: datetime | None = None) -> datetime:
@@ -57,6 +59,12 @@ def purge_old(months: int, apply: bool = False, now: datetime | None = None) -> 
         plan["chat_sessions"] = [r["id"] for r in conn.execute(
             "SELECT id FROM chat_sessions WHERE last_seen < ?", (limit.timestamp(),))]
         plan["unanswered"] = [r["id"] for r in conn.execute("SELECT id FROM unanswered WHERE last_at < ?", (stamp,))]
+        # Not personal records: expired staff logins and rate-limit rows past their window, whatever RETENTION_MONTHS says.
+        right_now = (now or datetime.now()).timestamp()
+        plan["staff_sessions"] = [r["id"] for r in conn.execute(
+            "SELECT id FROM staff_sessions WHERE expires_at < ?", (right_now,))]
+        plan["rate_limit_events"] = [r["id"] for r in conn.execute(
+            "SELECT id FROM rate_limit_events WHERE at < ?", (right_now - RATE_EVENTS_KEEP_SECONDS,))]
         counts = {t: len(ids) for t, ids in plan.items() if ids}
         if apply:
             for table, ids in plan.items():

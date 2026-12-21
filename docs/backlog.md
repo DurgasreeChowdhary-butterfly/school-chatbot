@@ -48,7 +48,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 25 | Working days and holidays file (`config/working_days.json`) | DONE | `test_workdays.py` | - |
 | 26 | Parent told when a ticket status changes | NOT STARTED | No code; needs SMS/WhatsApp (out of scope) | B |
 | 27 | Staff page: login, lists, status changes, CSV export, reminders button | DONE | `staff.py`, `staff_pages/`; `test_staff.py`, `test_widget_browser.py` | - |
-| 28 | Staff logins and rate limits survive a restart | NOT STARTED | Kept in memory (`staff.py:43` `_tokens` dict) | C |
+| 28 | Staff logins and rate limits survive a restart | DONE | Tables `staff_sessions` and `rate_limit_events` (hashed tokens, chat ids and addresses); blocked login addresses too; `test_restart_state.py` (real restarts) | - |
 | 29 | Per-person staff accounts and record of who changed what | NOT STARTED | One shared `ADMIN_PASSWORD`; `audit_log` only records deletions and purges | C |
 | 30 | Consent step before collecting details | DONE | `test_hardening.py` (nothing_is_saved_without_consent...), `test_widget_browser.py` (consent_card) | - |
 | 31 | Rate limits, input limits, phone masking in logs, CORS, prompt-injection guards | DONE | `test_hardening.py`, `test_security.py` | - |
@@ -82,7 +82,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 59 | Pilot campus real content, staff testers, admin contact | NOT STARTED | All kb/ content is dummy | A |
 | 60 | Summer vacation end date confirmed | NOT STARTED | Assumed 31 May 2027 in `config/working_days.json` | A |
 | 61 | Separate holiday calendar per campus | NOT STARTED | One `config/working_days.json` for all campuses | C |
-| 62 | More than one server process (shared logins and limits) | NOT STARTED | Logins and limits are per process | C |
+| 62 | More than one server process | PARTIAL | Logins, limits and blocked addresses are now shared through SQLite; the reminder and email jobs run in every process and several processes are untested | C |
 | 63 | Partial-content mode (claimed in old notes) | NOT STARTED | No code or setting found | C |
 | 64 | `check_kb.py --partial` (claimed in old notes) | NOT STARTED | `check_kb.py` has only `--kb`, `--config`, `--live` (the `--partial` that exists is in `approve_kb.py`, item 39) | C |
 | 65 | Hand-off answers test, 25/25 (claimed) | NOT STARTED | No such test; only 2 hand-off cases in `generate_checks.py` (lines 210, 290) | D |
@@ -90,9 +90,11 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 67 | Burst test (claimed) | NOT STARTED | No burst test; `test_hardening.py` has simple per-session and per-IP limit tests | C |
 | 68 | Duplicate-ticket protection (two calls in one turn, resent message, same moment x20; a different concern is still a new ticket) and ticket emails queued in the same transaction; same for callbacks (same mobile and reason) | DONE | `ticket_tools.create_ticket` (same chat + category + tidied text within 10 minutes, one transaction); `test_duplicate_save.py` | - |
 | 69 | For staff testers to decide: same mobile, second enquiry is saved as a note on the first; confirm whether siblings should be separate enquiries | NOT STARTED | `enquiry_tools.confirm_enquiry` matches existing enquiries by campus + mobile only (`test_enquiries.py` duplicate_mobile_adds_a_note...) | A |
+| 70 | Privacy notice: mention that a hashed form of the device's internet address is kept for up to 15 minutes to stop misuse | NOT STARTED | Wording in `docs/decisions.md` (21 Dec 2026); `kb/pilot-campus/privacy_notice.md` is dummy | A |
+| 71 | Server log lines still contain raw IP addresses (for example "Staff login failed from ...") | NOT STARTED | `backend/app/staff.py` login logging; the database holds only hashes | C |
 
 ## Suggested next 3 build steps from bucket C
 
 1. ~~**Duplicate-save test (item 66)**~~: done 21 Dec 2026 (`tests/test_duplicate_save.py`); it found and fixed a real double save.
 2. ~~**Clickable links, emails and phone numbers in replies (item 14)**~~: done 21 Dec 2026.
-3. **Staff logins and rate limits stored in SQLite (item 28):** a restart then no longer logs staff out or resets the limits. Medium size, and it removes a known weakness before deployment.
+3. ~~**Staff logins and rate limits stored in SQLite (item 28)**~~: done 21 Dec 2026.

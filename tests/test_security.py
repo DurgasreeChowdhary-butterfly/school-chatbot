@@ -81,10 +81,14 @@ def test_short_password_switches_login_off(client, monkeypatch):
 
 
 def fake_attack(failures=staff.ATTACK_THRESHOLD, age=0.0):
-    """Wrong passwords from many different addresses (one or two each, so no single address is blocked)."""
-    with staff._lock:
-        for n in range(failures):
-            staff._failed[f"10.{n // 60000}.{n // 250 % 240}.{n % 250}"].append(time.time() - age)
+    """Wrong passwords from many different addresses (one or two each, so no single address is blocked).
+    Written straight into the table where the staff page keeps them (rate_limit_events)."""
+    from backend.app import db
+    from backend.app.ratelimit import key_hash
+    rows = [(staff.FAILED, key_hash(f"10.{n // 60000}.{n // 250 % 240}.{n % 250}"), time.time() - age)
+            for n in range(failures)]
+    with db.connect() as conn:
+        conn.executemany("INSERT INTO rate_limit_events (bucket, key_hash, at) VALUES (?, ?, ?)", rows)
 
 
 def test_attack_from_many_addresses_does_not_lock_out_the_right_password(client):

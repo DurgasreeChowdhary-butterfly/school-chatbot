@@ -27,7 +27,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
 
-# One process only: staff logins and rate limits are kept in memory.
+# One process only. Staff logins and rate limits are in SQLite (shared by processes), but the background reminder
+# and email jobs run inside each server process and several processes have not been tested.
 # --proxy-headers: behind Caddy, use the visitor's real IP address (for rate limits) and https (for secure cookies).
 # Only the proxy in FORWARDED_ALLOW_IPS is believed (docker-compose.yml sets Caddy's fixed address). Never "*":
 # then anyone reaching the app could fake their address and dodge the rate limit (tests/test_proxy_headers.py).

@@ -29,8 +29,8 @@ KNOWLEDGE = load_all_campuses()
 log.info("Loaded knowledge for campuses: %s", ", ".join(KNOWLEDGE) or "none")
 
 TOO_FAST_REPLY = "You're sending messages too quickly. Please wait a minute and try again."
-session_limiter = RateLimiter(config.CHAT_LIMIT_PER_SESSION, 60)
-ip_limiter = RateLimiter(config.CHAT_LIMIT_PER_IP, 60)
+session_limiter = RateLimiter(config.CHAT_LIMIT_PER_SESSION, 60, name="chat_session")  # kept in SQLite
+ip_limiter = RateLimiter(config.CHAT_LIMIT_PER_IP, 60, name="chat_ip")
 
 _provider: LLMProvider | None = None
 

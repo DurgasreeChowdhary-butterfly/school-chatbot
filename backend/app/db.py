@@ -109,6 +109,23 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
     last_seen REAL NOT NULL,
     saved_enquiry_ref TEXT
 );
+-- Staff logins (8 hours). Only a one-way hash of the login token is stored, never the token itself.
+CREATE TABLE IF NOT EXISTS staff_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at REAL NOT NULL,
+    expires_at REAL NOT NULL,
+    last_used_at REAL NOT NULL
+);
+-- Recent events for rate limits and blocked logins (chat per session, chat per address, wrong staff passwords).
+-- key_hash is a one-way hash of the chat id or address; rows are deleted once they are older than their window.
+CREATE TABLE IF NOT EXISTS rate_limit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bucket TEXT NOT NULL,
+    key_hash TEXT NOT NULL,
+    at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limit_lookup ON rate_limit_events (bucket, key_hash, at);
 """
 
 NEW_OUTBOX_COLUMNS = {"priority": "INTEGER NOT NULL DEFAULT 0", "attempts": "INTEGER NOT NULL DEFAULT 0",

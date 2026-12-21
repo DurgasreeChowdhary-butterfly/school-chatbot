@@ -114,7 +114,8 @@ Already: 5 wrong passwords per IP address in 15 minutes block that address; cons
 
 1. **One shared staff password**, no per-person accounts, no two-factor login, and no record of who changed what.
    Before many staff use it, add personal accounts (or put `/staff` behind the school's Google/Microsoft login).
-2. **Staff logins and rate limits are kept in memory**: a restart logs staff out and resets the limits.
+2. ~~**Staff logins and rate limits are kept in memory**~~: fixed 21 Dec 2026. Logins, chat limits and blocked login
+   addresses are kept in SQLite (only one-way hashes of tokens, chat ids and addresses); tests/test_restart_state.py.
 3. **Logout and login are not CSRF-protected** (SameSite=Strict covers most cases); impact is low with one shared account.
 4. **Old records are only deleted if the nightly purge is set up** (`scripts/purge_old_records.py --apply`, see
    docs/deploy.md). Built in the third round, with a staff-page action to delete one person's data on request.

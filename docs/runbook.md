@@ -71,7 +71,8 @@ Never send real parents' details through the free tier.
 | After changing the code | `git pull`, then `docker compose up -d --build` | `git pull`, `pip install -r requirements.lock.txt -r requirements-dev.txt`, start again |
 | Everything (also Caddy) | `docker compose down`, then `docker compose up -d` | — |
 
-A restart logs staff out and resets the rate limits. Chats, enquiries, tickets and the outbox are kept (SQLite).
+A restart keeps everything in SQLite: chats, enquiries, tickets, the outbox, staff logins, rate limits and blocked
+login addresses (since 21 Dec 2026). Only the "possible attack" log reminder starts again.
 Check `/health` afterwards.
 
 ## 5. Restore a backup

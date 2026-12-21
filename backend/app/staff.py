@@ -2,6 +2,7 @@
 change statuses, resend emails, export CSV, and run the reminder job by hand."""
 import asyncio
 import csv
+import hashlib
 import hmac
 import io
 import logging
@@ -9,7 +10,6 @@ import os
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from pydantic import BaseModel
 
 from . import config, db, jobs, notify, retention, unanswered
+from .ratelimit import key_hash
 
 log = logging.getLogger("chatbot.staff")
 router = APIRouter()
@@ -40,18 +41,25 @@ STATUSES = {
 }
 EXPORTS = {"enquiries", "tickets", "callbacks", "outbox"}
 
-_tokens: dict[str, float] = {}          # login token -> expiry time
-_failed: dict[str, deque] = defaultdict(deque)  # IP -> times of failed logins
-_attack = {"since": 0.0, "logged_at": 0}  # when the current possible attack started, failures count when last logged
+# Logins are kept in the staff_sessions table and wrong passwords in rate_limit_events (bucket FAILED), so a server
+# restart neither logs staff out nor clears a blocked address. Only a one-way hash of tokens and addresses is stored.
+FAILED = "login_failed"
+# Only for the log and the banner: when the current possible attack started, failures count when last logged.
+_attack = {"since": 0.0, "logged_at": 0}
 _lock = threading.Lock()
 
 
 def reset_state() -> None:
     """Forget all logins and failed attempts (used by tests)."""
     with _lock:
-        _tokens.clear()
-        _failed.clear()
         _attack.update(since=0.0, logged_at=0)
+    with db.connect() as conn:
+        conn.execute("DELETE FROM staff_sessions")
+        conn.execute("DELETE FROM rate_limit_events WHERE bucket = ?", (FAILED,))
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()  # tokens are long and random, so a plain hash is enough
 
 
 def _admin_password() -> str:
@@ -66,11 +74,16 @@ def _client_ip(request: Request) -> str:
 
 def _logged_in(request: Request) -> bool:
     token = request.cookies.get(COOKIE, "")
-    with _lock:
-        expiry = _tokens.get(token)
-        if expiry and expiry > time.time():
+    if not token:
+        return False
+    now, token_hash = time.time(), _token_hash(token)
+    with db.connect() as conn:
+        row = conn.execute("SELECT expires_at FROM staff_sessions WHERE token_hash = ?", (token_hash,)).fetchone()
+        if row and row["expires_at"] > now:
+            conn.execute("UPDATE staff_sessions SET last_used_at = ? WHERE token_hash = ?", (now, token_hash))
             return True
-        _tokens.pop(token, None)
+        if row:
+            conn.execute("DELETE FROM staff_sessions WHERE token_hash = ?", (token_hash,))  # expired
         return False
 
 
@@ -85,39 +98,42 @@ def _require_same_site_request(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Missing request header.")
 
 
-def _forget_old_failures() -> None:
+def _forget_old_failures(conn) -> float:
+    """Delete wrong-password records older than 15 minutes; returns the start of the window."""
     cutoff = time.time() - FAILED_LOGIN_WINDOW
-    for ip in list(_failed):
-        attempts = _failed[ip]
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        if not attempts:
-            del _failed[ip]
+    conn.execute("DELETE FROM rate_limit_events WHERE bucket = ? AND at < ?", (FAILED, cutoff))
+    return cutoff
 
 
 def _too_many_failures(ip: str) -> bool:
     """Only this address is blocked (5 wrong passwords in 15 minutes)."""
-    with _lock:
-        _forget_old_failures()
-        return len(_failed.get(ip, ())) >= MAX_FAILED_LOGINS
+    with db.connect() as conn:
+        cutoff = _forget_old_failures(conn)
+        count = conn.execute("SELECT COUNT(*) FROM rate_limit_events WHERE bucket = ? AND key_hash = ? AND at >= ?",
+                             (FAILED, key_hash(ip), cutoff)).fetchone()[0]
+    return count >= MAX_FAILED_LOGINS
 
 
 def login_alert() -> dict | None:
     """A possible attack: many wrong passwords from all addresses together in the last 15 minutes. None if calm."""
+    with db.connect() as conn:
+        cutoff = _forget_old_failures(conn)
+        total, addresses = conn.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT key_hash) FROM rate_limit_events WHERE bucket = ? AND at >= ?",
+            (FAILED, cutoff)).fetchone()
     with _lock:
-        _forget_old_failures()
-        total = sum(len(a) for a in _failed.values())
         if total < ATTACK_THRESHOLD:
             _attack.update(since=0.0, logged_at=0)
             return None
-        return {"failures": total, "addresses": len(_failed), "since": _attack["since"] or time.time(),
+        return {"failures": total, "addresses": addresses, "since": _attack["since"] or time.time(),
                 "minutes": FAILED_LOGIN_WINDOW // 60}
 
 
 def _record_failure(ip: str) -> float:
     """Remember a wrong password. Returns how long to wait before answering (0 unless under a possible attack)."""
-    with _lock:
-        _failed[ip].append(time.time())
+    with db.connect() as conn:
+        conn.execute("INSERT INTO rate_limit_events (bucket, key_hash, at) VALUES (?, ?, ?)",
+                     (FAILED, key_hash(ip), time.time()))
     alert = login_alert()
     if not alert:
         return 0.0
@@ -167,9 +183,11 @@ async def login(request: Request, password: str = Form("")):
         return _login_page("Wrong password.", 401)
 
     token = secrets.token_urlsafe(32)
-    with _lock:
-        _tokens[token] = time.time() + SESSION_SECONDS
-        _failed.pop(ip, None)
+    now = time.time()
+    with db.connect() as conn:
+        conn.execute("INSERT INTO staff_sessions (token_hash, created_at, expires_at, last_used_at) VALUES (?, ?, ?, ?)",
+                     (_token_hash(token), now, now + SESSION_SECONDS, now))
+        conn.execute("DELETE FROM rate_limit_events WHERE bucket = ? AND key_hash = ?", (FAILED, key_hash(ip)))
     log.info("Staff login from %s", ip)
     response = RedirectResponse("/staff", status_code=303)
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
@@ -179,8 +197,10 @@ async def login(request: Request, password: str = Form("")):
 
 @router.post("/staff/logout", include_in_schema=False)
 def logout(request: Request):
-    with _lock:
-        _tokens.pop(request.cookies.get(COOKIE, ""), None)
+    token = request.cookies.get(COOKIE, "")
+    if token:
+        with db.connect() as conn:
+            conn.execute("DELETE FROM staff_sessions WHERE token_hash = ?", (_token_hash(token),))
     response = RedirectResponse("/staff", status_code=303)
     response.delete_cookie(COOKIE, path="/staff")
     return response
