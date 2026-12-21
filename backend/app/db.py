@@ -104,12 +104,15 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
     pending_enquiry TEXT,
     failed_lookups INTEGER NOT NULL DEFAULT 0,
     consent_at TEXT,
-    last_seen REAL NOT NULL
+    last_seen REAL NOT NULL,
+    saved_enquiry_ref TEXT
 );
 """
 
 NEW_OUTBOX_COLUMNS = {"priority": "INTEGER NOT NULL DEFAULT 0", "attempts": "INTEGER NOT NULL DEFAULT 0",
                       "next_try_at": "TEXT", "sent_at": "TEXT", "sent_to": "TEXT DEFAULT ''"}
+# The reference of the enquiry this chat saved, so a repeated "yes" is told "already saved" (added Dec 2026).
+NEW_SESSION_COLUMNS = {"saved_enquiry_ref": "TEXT"}
 
 # Reference prefixes shown to people: E-1001, T-1001, C-1001.
 PREFIX = {"enquiries": "E", "tickets": "T", "callbacks": "C"}
@@ -127,11 +130,12 @@ def init_db(path: Path | str | None = None) -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA)
-        # Databases made before these outbox columns existed get them added.
-        existing = {r["name"] for r in conn.execute("PRAGMA table_info(outbox)")}
-        for column, kind in NEW_OUTBOX_COLUMNS.items():
-            if column not in existing:
-                conn.execute(f"ALTER TABLE outbox ADD COLUMN {column} {kind}")
+        # Databases made before these columns existed get them added.
+        for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS)):
+            existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            for column, kind in new_columns.items():
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
 @contextmanager
@@ -145,31 +149,59 @@ def connect():
         conn.close()
 
 
-def insert(table: str, row: dict) -> dict:
+@contextmanager
+def transaction():
+    """One write transaction that takes the database's write lock at the start (BEGIN IMMEDIATE).
+    Two requests doing the same check-then-save run one after the other, even with several server workers."""
+    conn = sqlite3.connect(DB_PATH, isolation_level=None, timeout=30)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+
+
+@contextmanager
+def _use(conn):
+    """Use the given connection (inside a transaction), or open a short one of our own."""
+    if conn is not None:
+        yield conn
+    else:
+        with connect() as own:
+            yield own
+
+
+def insert(table: str, row: dict, conn=None) -> dict:
     """Insert a row into enquiries, tickets or callbacks, give it a reference like E-1001, return it."""
     stamp = now()
     row = {**row, "created_at": stamp, "updated_at": stamp}
     cols = ", ".join(row)
     marks = ", ".join("?" for _ in row)
-    with connect() as conn:
-        cur = conn.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", list(row.values()))
+    with _use(conn) as c:
+        cur = c.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", list(row.values()))
         ref = f"{PREFIX[table]}-{1000 + cur.lastrowid}"
-        conn.execute(f"UPDATE {table} SET ref = ? WHERE id = ?", (ref, cur.lastrowid))
-        return dict(conn.execute(f"SELECT * FROM {table} WHERE id = ?", (cur.lastrowid,)).fetchone())
+        c.execute(f"UPDATE {table} SET ref = ? WHERE id = ?", (ref, cur.lastrowid))
+        return dict(c.execute(f"SELECT * FROM {table} WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 
-def find_one(table: str, **where) -> dict | None:
+def find_one(table: str, conn=None, **where) -> dict | None:
     clause = " AND ".join(f"{k} = ?" for k in where)
-    with connect() as conn:
-        row = conn.execute(f"SELECT * FROM {table} WHERE {clause} ORDER BY id DESC", list(where.values())).fetchone()
+    with _use(conn) as c:
+        row = c.execute(f"SELECT * FROM {table} WHERE {clause} ORDER BY id DESC", list(where.values())).fetchone()
         return dict(row) if row else None
 
 
-def update(table: str, ref: str, **changes) -> None:
+def update(table: str, ref: str, conn=None, **changes) -> None:
     changes["updated_at"] = now()
     sets = ", ".join(f"{k} = ?" for k in changes)
-    with connect() as conn:
-        conn.execute(f"UPDATE {table} SET {sets} WHERE ref = ?", [*changes.values(), ref])
+    with _use(conn) as c:
+        c.execute(f"UPDATE {table} SET {sets} WHERE ref = ?", [*changes.values(), ref])
 
 
 def list_rows(table: str) -> list[dict]:

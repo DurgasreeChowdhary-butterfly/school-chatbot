@@ -96,9 +96,27 @@ def submit_enquiry(args: dict, ctx) -> dict:
     }
 
 
+def _already_saved(ref: str) -> dict:
+    return {
+        "status": "already_saved",
+        "ref": ref,
+        "message": f"This enquiry is already saved with reference {ref}. Tell the person it is already saved "
+                   f"and give the reference. Do not save it again.",
+    }
+
+
+def _saved_ref(conn, session_id: str) -> str | None:
+    row = conn.execute("SELECT saved_enquiry_ref FROM chat_sessions WHERE id = ?", (session_id,)).fetchone()
+    return row["saved_enquiry_ref"] if row else None
+
+
 def confirm_enquiry(args: dict, ctx) -> dict:
     pending = ctx.session.pending_enquiry
     if not pending:
+        with db.connect() as conn:
+            ref = _saved_ref(conn, ctx.session.id)
+        if ref:
+            return _already_saved(ref)  # the same "yes" sent again after the enquiry was saved
         return {"error": "There is no checked enquiry. Collect the details and call submit_enquiry first."}
     if pending["turn"] == ctx.session.turn:
         # The person has not had a chance to reply to the summary yet.
@@ -109,24 +127,41 @@ def confirm_enquiry(args: dict, ctx) -> dict:
     counsellor = routing.counsellor(campus)
     ctx.session.pending_enquiry = None
 
-    existing = db.find_one("enquiries", campus=campus, mobile=d["mobile"])
+    # Claim the waiting enquiry and save it in ONE database transaction. If the same "yes" arrives twice at the
+    # same moment, only one request can clear pending_enquiry; the other waits, then sees it already saved.
+    with db.transaction() as conn:
+        claimed = conn.execute("UPDATE chat_sessions SET pending_enquiry = NULL "
+                               "WHERE id = ? AND pending_enquiry IS NOT NULL", (ctx.session.id,)).rowcount
+        if not claimed:
+            ref = _saved_ref(conn, ctx.session.id)
+            if ref:
+                log.info("Repeated confirmation ignored; enquiry %s already saved", ref)
+                return _already_saved(ref)
+            return {"error": "There is no checked enquiry. Collect the details and call submit_enquiry first."}
+        existing = db.find_one("enquiries", conn=conn, campus=campus, mobile=d["mobile"])
+        if existing:
+            note = (f"[{db.now()}] Repeat enquiry via chat: {d['child_name']} ({d['class_applying']}), "
+                    f"visit: {d['visit_preference']}")
+            db.update("enquiries", existing["ref"], conn=conn, notes=(existing["notes"] + "\n" + note).strip())
+            ref = existing["ref"]
+        else:
+            row = db.insert("enquiries", {**d, "campus": campus, "assigned_to": counsellor["role"],
+                                          "consent_at": ctx.session.consent_at}, conn=conn)
+            ref = row["ref"]
+        conn.execute("UPDATE chat_sessions SET saved_enquiry_ref = ? WHERE id = ?", (ref, ctx.session.id))
+
+    # Emails only after the save is committed (notify uses its own database connection).
     if existing:
-        note = (f"[{db.now()}] Repeat enquiry via chat: {d['child_name']} ({d['class_applying']}), "
-                f"visit: {d['visit_preference']}")
-        notes = (existing["notes"] + "\n" + note).strip()
-        db.update("enquiries", existing["ref"], notes=notes)
         notify(campus, routing.role(campus, existing["assigned_to"]),
-               f"Repeat enquiry on {existing['ref']}", note, existing["ref"], "enquiry")
-        log.info("Duplicate enquiry for %s added to %s", mask_mobile(d["mobile"]), existing["ref"])
+               f"Repeat enquiry on {ref}", note, ref, "enquiry")
+        log.info("Duplicate enquiry for %s added to %s", mask_mobile(d["mobile"]), ref)
         return {
             "status": "already_registered",
-            "ref": existing["ref"],
+            "ref": ref,
             "message": "We already have an enquiry from this mobile number, so a note was added to it "
                        "instead of creating a new one. Tell the person the reference.",
         }
 
-    row = db.insert("enquiries", {**d, "campus": campus, "assigned_to": counsellor["role"],
-                                  "consent_at": ctx.session.consent_at})
     notify(campus, counsellor, f"New enquiry {row['ref']}: {d['class_applying']}",
            _enquiry_body(row), row["ref"], "enquiry")
     log.info("Enquiry %s saved for %s", row["ref"], mask_mobile(d["mobile"]))
