@@ -9,15 +9,21 @@ You only need a web browser.
 
 1. Open the staff page. The address is given to you by the person who runs the chat assistant.
    It ends with **/staff** (for example `https://chat.yourschool.in/staff`).
-2. Type the staff password. Press **Log in**.
-3. You stay logged in for 8 hours. To leave, press **Log out** (top right).
+2. Type **your email** and **your password**. Press **Log in**.
+   (Until personal accounts are set up, leave the email empty and type the shared staff password.)
+3. **The first time**, you are given a temporary password. After you log in, the page asks you to choose your own:
+   type the temporary password, then your new password twice, and press **Save my new password**.
+   At least 12 characters; a short sentence you will remember works well. Not your name or your email.
+4. Your name and role are shown at the top. You stay logged in for 8 hours. To leave, press **Log out**.
 
 **If it does not work**
-- "Wrong password": check the password and try again.
+- "Wrong email or password": check both and try again.
+- "Forgot your password": ask the person who runs the chat assistant for a new temporary password.
+- "The login is busy right now": wait a moment and try again.
 - "Too many wrong attempts": wait 15 minutes, then try again.
 - "Staff login is switched off": tell the person who runs the chat assistant.
 
-**Keep the password secret.** Do not write it on paper near the computer. Do not send it in WhatsApp.
+**Keep your password secret. Never share it, even with a colleague.** Do not write it on paper near the computer. Do not send it in WhatsApp.
 
 ---
 

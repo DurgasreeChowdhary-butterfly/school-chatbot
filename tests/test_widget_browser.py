@@ -332,3 +332,36 @@ def test_reply_links_are_easy_to_tap_on_a_phone_without_changing_line_spacing(se
     assert max(heights) - min(heights) <= 2, f"the line with a link changed the spacing: {heights}"
     assert no_horizontal_scroll(page)
     page.close()
+
+
+def test_staff_member_first_login_change_password_who_is_logged_in_and_logout(server, browser):
+    """(l) A new staff member logs in with the temporary password, must choose their own, then sees their name and
+    role on the staff page, and logging out works."""
+    import os
+    import re
+    import subprocess
+    import sys
+    env = {**os.environ, "DB_PATH": str(BROWSER_DB["path"])}
+    run = subprocess.run([sys.executable, str(ROOT / "scripts" / "staff_accounts.py"), "add", "--name", "Meera Iyer",
+                          "--email", "meera.iyer@school.example", "--role", "Transport coordinator"],
+                         capture_output=True, text=True, env=env, cwd=ROOT)
+    assert run.returncode == 0, run.stdout + run.stderr
+    temporary = re.search(r"Temporary password:\s+(\S+)", run.stdout).group(1)
+
+    page = browser.new_page(viewport={"width": 400, "height": 820}, is_mobile=True)
+    page.goto(server + "/staff")
+    page.locator("#email").fill("meera.iyer@school.example")
+    page.locator("#password").fill(temporary)
+    page.get_by_role("button", name="Log in").click()
+    page.get_by_role("heading", name="Choose your own password").wait_for()
+    assert no_horizontal_scroll(page)
+    page.locator("#current").fill(temporary)
+    page.locator("#new").fill("quiet-harbour-lantern-7")
+    page.locator("#confirm").fill("quiet-harbour-lantern-7")
+    page.get_by_role("button", name="Save my new password").click()
+    page.locator("#whoami", has_text="Meera Iyer").wait_for()
+    assert "Transport coordinator" in page.locator("#whoami").inner_text()
+    page.get_by_role("button", name="Log out").click()
+    page.get_by_role("heading", name="Staff login").wait_for()
+    assert page.request.get(server + "/staff/api/data").status == 401
+    page.close()

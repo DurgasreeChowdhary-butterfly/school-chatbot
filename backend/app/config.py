@@ -35,6 +35,10 @@ MAX_MESSAGE_CHARS = 1000
 # Chat messages allowed per minute, per chat session and per IP address.
 CHAT_LIMIT_PER_SESSION = _int("CHAT_LIMIT_PER_SESSION", 12)
 CHAT_LIMIT_PER_IP = _int("CHAT_LIMIT_PER_IP", 40)
+# Staff logins: how many password checks may run at the same time (each takes about half a second and 16 MiB), and
+# how long an extra login waits for a free place before it gets "busy, please try again". Chat never waits for these.
+LOGIN_CONCURRENCY = max(1, _int("LOGIN_CONCURRENCY", 2))
+LOGIN_WAIT_SECONDS = max(1, _int("LOGIN_WAIT_SECONDS", 5))
 
 # Websites allowed to embed the chat window from another address, e.g. https://www.school.example
 # Empty means only pages served by this server (like /demo) can use the chat.

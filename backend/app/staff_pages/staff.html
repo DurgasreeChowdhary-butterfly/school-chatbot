@@ -44,6 +44,7 @@
   details summary { cursor: pointer; }
   pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; font-size: 12px; color: var(--muted); }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+  .who { font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -53,6 +54,8 @@
     <div class="actions">
       <button type="button" id="refresh">Refresh</button>
       <button type="button" id="remind">Run reminders now</button>
+      <span class="who" id="whoami"></span>
+      <a href="/staff/change-password" id="changePw" hidden>Change my password</a>
       <form method="post" action="/staff/logout"><button type="submit">Log out</button></form>
     </div>
   </header>
@@ -137,6 +140,8 @@ function table(id, rows, headers, cells) {
 async function load() {
   const d = await api("/staff/api/data");
   STATUSES = d.statuses;
+  $("#whoami").textContent = d.me.role ? `Logged in: ${d.me.name} (${d.me.role})` : `Logged in: ${d.me.name}`;
+  $("#changePw").hidden = !d.me.role;
   $("#demo").hidden = !d.demo; $("#demoBanner").hidden = !d.demo;
   const a = d.login_alert;
   $("#attackBanner").hidden = !a;

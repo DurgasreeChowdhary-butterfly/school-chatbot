@@ -115,7 +115,8 @@ CREATE TABLE IF NOT EXISTS staff_sessions (
     token_hash TEXT NOT NULL UNIQUE,
     created_at REAL NOT NULL,
     expires_at REAL NOT NULL,
-    last_used_at REAL NOT NULL
+    last_used_at REAL NOT NULL,
+    account_id INTEGER          -- the staff account; empty for a login with the shared ADMIN_PASSWORD
 );
 -- Recent events for rate limits and blocked logins (chat per session, chat per address, wrong staff passwords).
 -- key_hash is a one-way hash of the chat id or address; rows are deleted once they are older than their window.
@@ -139,7 +140,13 @@ CREATE TABLE IF NOT EXISTS staff_accounts (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     disabled_at TEXT,
-    last_login_at TEXT
+    last_login_at TEXT,
+    password_changed_at TEXT    -- when the person last chose their own password
+);
+-- Small settings the server keeps for itself, e.g. shared_password_off_at (when the shared ADMIN_PASSWORD stopped).
+CREATE TABLE IF NOT EXISTS app_settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 """
 
@@ -151,6 +158,9 @@ NEW_SESSION_COLUMNS = {"saved_enquiry_ref": "TEXT"}
 # request sent twice.
 NEW_TICKET_COLUMNS = {"session_key": "TEXT"}
 NEW_CALLBACK_COLUMNS = {"session_key": "TEXT"}
+# Per-person login (commit 2 of docs/plan-staff-accounts.md, December 2026).
+NEW_STAFF_SESSION_COLUMNS = {"account_id": "INTEGER"}
+NEW_ACCOUNT_COLUMNS = {"password_changed_at": "TEXT"}
 
 # Reference prefixes shown to people: E-1001, T-1001, C-1001.
 PREFIX = {"enquiries": "E", "tickets": "T", "callbacks": "C"}
@@ -170,7 +180,9 @@ def init_db(path: Path | str | None = None) -> None:
         conn.executescript(SCHEMA)
         # Databases made before these columns existed get them added.
         for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS),
-                                   ("tickets", NEW_TICKET_COLUMNS), ("callbacks", NEW_CALLBACK_COLUMNS)):
+                                   ("tickets", NEW_TICKET_COLUMNS), ("callbacks", NEW_CALLBACK_COLUMNS),
+                                   ("staff_sessions", NEW_STAFF_SESSION_COLUMNS),
+                                   ("staff_accounts", NEW_ACCOUNT_COLUMNS)):
             existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             for column, kind in new_columns.items():
                 if column not in existing:

@@ -139,8 +139,8 @@ What the important lines mean:
 
 ## 9. Staff accounts
 
-Personal accounts are being added in steps (docs/plan-staff-accounts.md). **For now the staff page still uses the
-shared ADMIN_PASSWORD**: accounts made here are set up in advance and will be used by a later update.
+Each staff member logs in with their own email and password. The shared ADMIN_PASSWORD keeps working only until
+the first Admin has logged in and chosen their own password (see "The shared password" below).
 
 Run these on the server, in the project folder. On Windows, start each line with `.venv\Scripts\python.exe`; with
 Docker, start it with `docker compose exec chatbot python`.
@@ -165,3 +165,29 @@ They can no longer log in. Nothing is deleted, so what they did stays on record.
 
 If something is wrong (an unknown email, a role that does not exist, an email that already has an account), the
 script says "Nothing was changed." and why.
+
+**A new staff member's first login (tell them these steps)**
+1. Open the staff page (the address ends with `/staff`).
+2. Type your email and the temporary password you were given. Press **Log in**.
+3. The page "Choose your own password" opens. Type the temporary password again, then your new password twice.
+   At least 12 characters; not your name or email; not a common password. Press **Save my new password**.
+4. The staff page opens and shows your name and role at the top. Until step 3 is done, nothing else can be opened.
+
+Changing a password (or a reset by you) logs that person out everywhere else. Disabling an account logs them out at once.
+
+**The shared password (ADMIN_PASSWORD)**
+- It keeps working (leave the email empty on the login page) until **an active Admin account has logged in and chosen
+  its own password**. At that moment it stops working **for good**, everyone logged in with it is logged out, and the
+  log shows once: `The shared ADMIN_PASSWORD is now switched off for good`. You can then remove it from `.env`.
+- So: create your Admin account first, log in with it and choose your password, then create the others.
+
+**All Admins are locked out (forgot the password, or every Admin account is disabled)**
+Nothing can be fixed from the website; do this on the server, in the project folder:
+1. See the accounts: `.venv\Scripts\python.exe scripts\staff_accounts.py list`
+2. If the Admin account is disabled: `.venv\Scripts\python.exe scripts\staff_accounts.py enable admin@school.in`
+3. Make a new temporary password: `.venv\Scripts\python.exe scripts\staff_accounts.py reset-password admin@school.in`
+4. Log in with it on the staff page and choose a new password.
+5. If no Admin account exists at all, create one: `.venv\Scripts\python.exe scripts\staff_accounts.py add --name "..." --email ... --role Admin`
+
+**"The login is busy right now"**: more than `LOGIN_CONCURRENCY` (default 2) password checks were waiting for more
+than `LOGIN_WAIT_SECONDS` (default 5). It clears in seconds; chat is never slowed down by logins. Both are in `.env`.

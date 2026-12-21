@@ -1,7 +1,7 @@
 # Plan: personal staff accounts
 
-**Status: commit 1 of 4 done** (accounts table, password hashing, management script; 21 Dec 2026). Login still uses
-the shared ADMIN_PASSWORD until commit 2.
+**Status: commits 1 and 2 of 4 done** (accounts, passwords, script; per-person login; 21 Dec 2026). Still to do:
+who sees what (commit 3) and the audit view (commit 4). Until commit 3, every logged-in person sees everything.
 
 Today every staff member uses one shared password and can see everything. This plan gives each person their own
 login, shows each person only the concerns and enquiries that belong to their role, and records who did what.
@@ -172,7 +172,10 @@ Accounts are **disabled, never deleted**:
 1. **Until the first Admin account exists**, the shared `ADMIN_PASSWORD` keeps working exactly as today, so nothing
    breaks while accounts are being set up.
 2. The person running the server creates the first account with `--role Admin`.
-3. **From that moment, the shared password is switched off automatically.** Everyone still logged in with it is
+3. **Changed when built (commit 2):** the shared password switches off only once an **active Admin account has logged
+   in AND chosen its own password** (not when the account is created), so a typo in the first Admin's email cannot lock
+   everyone out. It then stays off for good (recorded in the `app_settings` table), even if Admins are later disabled.
+   **From that moment, the shared password is switched off automatically.** Everyone still logged in with it is
    logged out. The login page asks for an email and a password. The server log and the staff page say clearly that
    `ADMIN_PASSWORD` is no longer used and can be removed from `.env`.
 4. If every Admin account is ever disabled, the script can still create a new Admin (the website cannot).
@@ -210,8 +213,11 @@ Accounts are **disabled, never deleted**:
 1. ~~**Accounts and passwords:** accounts table, scrypt hashing, `scripts/staff_accounts.py`, tests.~~ **Done**
    21 Dec 2026: `backend/app/passwords.py`, `backend/app/accounts.py`, table `staff_accounts`,
    `scripts/staff_accounts.py` (add, list, disable, enable, reset-password), `tests/test_staff_accounts.py`.
-2. **Login per person:** email + password login, must-change-password page, disabled accounts, the shared password
-   switching off after the first Admin, sessions linked to accounts, tests. (1 to 1.5 days)
+2. ~~**Login per person:** email + password login, must-change-password page, disabled accounts, the shared password
+   switching off after the first Admin, sessions linked to accounts, tests.~~ **Done** 21 Dec 2026, with two changes:
+   the switch-off rule in section 7, and **at most `LOGIN_CONCURRENCY` (default 2) password checks at once**, in worker
+   threads outside the chat's thread pool (extra logins wait up to `LOGIN_WAIT_SECONDS`, default 5, then see "busy,
+   try again"). Guessing protection now counts per address AND per email. `tests/test_staff_login.py`.
 3. **Who sees what:** role filters on lists, CSV export and every action, Admin-only actions, tests for each role.
    (1.5 to 2 days)
 4. **Audit trail and guides:** "who" in the audit log, the "last changed by" note, the audit view, the staff guide,
