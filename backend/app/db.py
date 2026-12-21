@@ -126,6 +126,21 @@ CREATE TABLE IF NOT EXISTS rate_limit_events (
     at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS rate_limit_lookup ON rate_limit_events (bucket, key_hash, at);
+-- Personal staff accounts (docs/plan-staff-accounts.md). Never deleted, only disabled, so their history stays.
+-- password_hash is a salted scrypt hash with its settings (backend/app/passwords.py), never the password.
+CREATE TABLE IF NOT EXISTS staff_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    role TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    password_hash TEXT NOT NULL,
+    must_change_password INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    disabled_at TEXT,
+    last_login_at TEXT
+);
 """
 
 NEW_OUTBOX_COLUMNS = {"priority": "INTEGER NOT NULL DEFAULT 0", "attempts": "INTEGER NOT NULL DEFAULT 0",

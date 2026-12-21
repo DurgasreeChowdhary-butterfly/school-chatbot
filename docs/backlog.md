@@ -49,7 +49,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 26 | Parent told when a ticket status changes | NOT STARTED | No code; needs SMS/WhatsApp (out of scope) | B |
 | 27 | Staff page: login, lists, status changes, CSV export, reminders button | DONE | `staff.py`, `staff_pages/`; `test_staff.py`, `test_widget_browser.py` | - |
 | 28 | Staff logins and rate limits survive a restart | DONE | Tables `staff_sessions` and `rate_limit_events` (hashed tokens, chat ids and addresses); blocked login addresses too; `test_restart_state.py` (real restarts) | - |
-| 29 | Per-person staff accounts and record of who changed what | NOT STARTED | One shared `ADMIN_PASSWORD`; `audit_log` only records deletions and purges | C |
+| 29 | Per-person staff accounts and record of who changed what | PARTIAL | Commit 1 of 4 done (`docs/plan-staff-accounts.md`): `staff_accounts` table, scrypt hashing, `scripts/staff_accounts.py`, `test_staff_accounts.py`. Login still uses the shared password; role filters and the per-person audit trail are commits 2 to 4 | C |
 | 30 | Consent step before collecting details | DONE | `test_hardening.py` (nothing_is_saved_without_consent...), `test_widget_browser.py` (consent_card) | - |
 | 31 | Rate limits, input limits, phone masking in logs, CORS, prompt-injection guards | DONE | `test_hardening.py`, `test_security.py` | - |
 | 32 | Chat sessions, consent and pending enquiries stored in SQLite | DONE | `test_persistence.py` | - |

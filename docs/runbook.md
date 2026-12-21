@@ -136,3 +136,32 @@ What the important lines mean:
 - Daily: the staff page (urgent concerns, failed emails, the red banner).
 - Weekly: copy backups off the server (docs/deploy.md, section 8); look at "Questions the bot could not answer".
 - Monthly: `pip-audit -r requirements.lock.txt`; restore one backup on a test computer to be sure backups work.
+
+## 9. Staff accounts
+
+Personal accounts are being added in steps (docs/plan-staff-accounts.md). **For now the staff page still uses the
+shared ADMIN_PASSWORD**: accounts made here are set up in advance and will be used by a later update.
+
+Run these on the server, in the project folder. On Windows, start each line with `.venv\Scripts\python.exe`; with
+Docker, start it with `docker compose exec chatbot python`.
+
+**Add a person**
+1. Run: `.venv\Scripts\python.exe scripts\staff_accounts.py add --name "Priya Rao" --email priya@school.in --role "Accounts office"`
+2. The screen shows a **temporary password** (like `yu9h-kk93-6ndq-uw27`). It is shown only this once.
+3. Give it to the person yourself, in person or by phone. **Do not email it.**
+4. They choose their own password the first time they log in.
+
+Roles: Admission counsellor, Front office, Accounts office, Transport coordinator, Principal, Vice principal,
+Class teacher, Coordinator (from routing.json), or Admin. Capital letters do not matter.
+
+**See who has an account:** `.venv\Scripts\python.exe scripts\staff_accounts.py list` (it never shows passwords).
+
+**Someone forgot their password:** `.venv\Scripts\python.exe scripts\staff_accounts.py reset-password priya@school.in`.
+Their old password stops working. Hand over the new temporary password as above.
+
+**Someone leaves the school:** `.venv\Scripts\python.exe scripts\staff_accounts.py disable priya@school.in`.
+They can no longer log in. Nothing is deleted, so what they did stays on record. To undo:
+`.venv\Scripts\python.exe scripts\staff_accounts.py enable priya@school.in`.
+
+If something is wrong (an unknown email, a role that does not exist, an email that already has an account), the
+script says "Nothing was changed." and why.

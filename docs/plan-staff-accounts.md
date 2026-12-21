@@ -1,6 +1,7 @@
 # Plan: personal staff accounts
 
-**Status: plan only. No code has been written for this yet.** (21 Dec 2026)
+**Status: commit 1 of 4 done** (accounts table, password hashing, management script; 21 Dec 2026). Login still uses
+the shared ADMIN_PASSWORD until commit 2.
 
 Today every staff member uses one shared password and can see everything. This plan gives each person their own
 login, shows each person only the concerns and enquiries that belong to their role, and records who did what.
@@ -64,16 +65,21 @@ Each staff member gets one account with:
 | Must change password | Yes, after a reset | Forces a new password at the next login |
 
 **How passwords are stored: scrypt, from Python's own standard library** (`hashlib.scrypt`), with a random 16-byte
-salt for each password and the settings N = 2^17, r = 8, p = 1 (the minimum the OWASP password storage guide gives
-for scrypt).
+salt for each password.
+
+> **Built (commit 1): N = 2^14, r = 8, p = 5** (16 MiB), not N = 2^17, r = 8, p = 1 as first planned. Both are
+> minimum settings in the OWASP Password Storage Cheat Sheet and count as equally strong; this one was the fastest of
+> them here. One check takes a median of 0.35 to 0.79 s on the development computer (5 rounds of 5 checks; usually
+> about 0.45 s). The settings are stored with each hash (`scrypt$ln=14,r=8,p=5$salt$hash`), so they can be raised
+> later: old hashes still verify, and each is re-hashed with the new settings at that person's next successful login.
 - *Why scrypt:* it is deliberately slow and uses a lot of memory for each guess, so a stolen database cannot be
   cracked quickly, even with graphics cards. It needs **no new package** (fewer things to install and update).
 - *Alternative:* Argon2id is the first choice in the OWASP guide, but needs an extra package (`argon2-cffi`). If the
   school's IT supplier prefers it, it can be swapped in later: each stored hash records which method made it.
-- *Cost:* measured on the development computer, one hash takes about **2.4 seconds** and 128 MB of memory. Logging
-  in therefore takes 2 to 3 seconds, which is fine for staff who log in a few times a day. During a guessing attack
-  each wrong password also costs the server that time, so the existing per-address block (5 wrong in 15 minutes)
-  matters even more. Measure again on the real server before building.
+- *Cost:* the first plan measured about 2.4 seconds for N = 2^17 (a single, cold run; repeated runs took about
+  1 second). With the settings built, a check takes well under a second. During a guessing attack each wrong
+  password still costs the server that time, so the existing per-address block (5 wrong in 15 minutes) matters.
+  Measure again on the real server.
 - Passwords: at least 12 characters, as today. No rules about symbols; long and memorable is better.
 
 ---
@@ -201,7 +207,9 @@ Accounts are **disabled, never deleted**:
   "last changed by" note; each person sees only their own lines, the Admin sees all.
 
 **Commits (estimate: 4 to 6 working days in all):**
-1. **Accounts and passwords:** accounts table, scrypt hashing, `scripts/staff_accounts.py`, tests. (about 1 day)
+1. ~~**Accounts and passwords:** accounts table, scrypt hashing, `scripts/staff_accounts.py`, tests.~~ **Done**
+   21 Dec 2026: `backend/app/passwords.py`, `backend/app/accounts.py`, table `staff_accounts`,
+   `scripts/staff_accounts.py` (add, list, disable, enable, reset-password), `tests/test_staff_accounts.py`.
 2. **Login per person:** email + password login, must-change-password page, disabled accounts, the shared password
    switching off after the first Admin, sessions linked to accounts, tests. (1 to 1.5 days)
 3. **Who sees what:** role filters on lists, CSV export and every action, Admin-only actions, tests for each role.
