@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from email.message import EmailMessage
 
 from . import db
+from .logs import scrub
 
 log = logging.getLogger("chatbot.notify")
 
@@ -112,7 +113,7 @@ def _send_row(row: dict, now: datetime) -> int:
     address, reason = delivery_address(row["to_email"])
     if address is None:
         _set(row["id"], status="blocked", error=reason)
-        log.warning("Email %s not sent: %s", row["id"], reason)
+        log.warning("Email %s not sent: %s", row["id"], scrub(reason))
         return 0
 
     # Claim the row first, so a second server process does not send it as well.
@@ -135,7 +136,7 @@ def _send_row(row: dict, now: datetime) -> int:
         wait = RETRY_MINUTES[min(attempts - 1, len(RETRY_MINUTES) - 1)]
         _set(row["id"], status="failed", attempts=attempts, error=error,
              next_try_at=(now + timedelta(minutes=wait)).isoformat(timespec="seconds"))
-        log.error("Email %s to %s failed (try %s of %s): %s", row["id"], row["to_role"], attempts, MAX_ATTEMPTS, error)
+        log.error("Email %s to %s failed (try %s of %s): %s", row["id"], row["to_role"], attempts, MAX_ATTEMPTS, scrub(error))
         return 0
     _set(row["id"], status="sent", attempts=attempts, error="", sent_to=address, sent_at=db.now(), next_try_at=None)
     log.info("Email %s sent to %s", row["id"], row["to_role"])

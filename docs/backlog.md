@@ -91,7 +91,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 68 | Duplicate-ticket protection (two calls in one turn, resent message, same moment x20; a different concern is still a new ticket) and ticket emails queued in the same transaction; same for callbacks (same mobile and reason) | DONE | `ticket_tools.create_ticket` (same chat + category + tidied text within 10 minutes, one transaction); `test_duplicate_save.py` | - |
 | 69 | For staff testers to decide: same mobile, second enquiry is saved as a note on the first; confirm whether siblings should be separate enquiries | NOT STARTED | `enquiry_tools.confirm_enquiry` matches existing enquiries by campus + mobile only (`test_enquiries.py` duplicate_mobile_adds_a_note...) | A |
 | 70 | Privacy notice: mention that a hashed form of the device's internet address is kept for up to 15 minutes to stop misuse | NOT STARTED | Wording in `docs/decisions.md` (21 Dec 2026); `kb/pilot-campus/privacy_notice.md` is dummy | A |
-| 71 | Server log lines still contain raw IP addresses (for example "Staff login failed from ...") | NOT STARTED | `backend/app/staff.py` login logging; the database holds only hashes | C |
+| 71 | No personal data in logs: IP addresses and chat ids only as a short one-way code, no phone numbers, emails or names (references instead); Docker logs limited to 3 x 10 MB per service | DONE | `backend/app/logs.py` (also the web server's access log); `docker-compose.yml`; `test_logs_private.py` | - |
 
 ## Suggested next 3 build steps from bucket C
 

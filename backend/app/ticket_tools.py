@@ -9,7 +9,7 @@ from . import db, routing
 from .enquiry_tools import SAVE_FAILED
 from .llm.base import ToolSpec
 from .notify import queue, send_queued
-from .validation import clean_name, clean_text, made_up, mask_mobile, normalize_mobile
+from .validation import clean_name, clean_text, made_up, normalize_mobile
 
 log = logging.getLogger("chatbot.tickets")
 
@@ -124,7 +124,7 @@ def create_ticket(args: dict, ctx) -> dict:
         log.exception("Saving the ticket failed; nothing was saved")
         return SAVE_FAILED
     send_queued(mails)  # after the commit, outside the transaction
-    log.info("Ticket %s (%s) created for %s", row["ref"], row["category"], mask_mobile(mobile))
+    log.info("Ticket %s (%s) created", row["ref"], row["category"])
 
     result = {
         "status": "created",
@@ -232,7 +232,7 @@ def request_callback(args: dict, ctx) -> dict:
         log.exception("Saving the callback request failed; nothing was saved")
         return SAVE_FAILED
     send_queued([mail])  # after the commit, outside the transaction
-    log.info("Callback %s requested for %s", row["ref"], mask_mobile(mobile))
+    log.info("Callback %s requested", row["ref"])
     return {"status": "created", "ref": row["ref"],
             "message": "Tell the person the front office will call them back during office hours."}
 

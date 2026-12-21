@@ -17,7 +17,7 @@ from .chat_service import FALLBACK_REPLY, handle_message
 from .knowledge import KB_DIR, load_all_campuses
 from .llm.base import LLMProvider
 from .llm.factory import get_provider
-from .logs import setup_logging
+from .logs import setup_logging, short_id
 from .ratelimit import RateLimiter
 from .security import SecurityHeaders
 
@@ -145,7 +145,7 @@ def _client_ip(request: Request) -> str:
 
 def _too_fast(request: Request, session_id: str) -> JSONResponse | None:
     if not ip_limiter.allow(_client_ip(request)) or not session_limiter.allow(session_id):
-        log.warning("Rate limit hit for a chat session")
+        log.warning("Rate limit hit (client-%s, chat-%s)", short_id(_client_ip(request)), short_id(session_id))
         return JSONResponse({"reply": TOO_FAST_REPLY, "demo": config.DEMO_MODE}, status_code=429)
     return None
 

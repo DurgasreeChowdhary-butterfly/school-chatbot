@@ -115,7 +115,7 @@ Small fixes (a phone number, a date): edit the file in `kb/pilot-campus/` direct
 | Only problems | `docker compose logs --since 1h chatbot \| grep -E "WARNING\|ERROR"` | — |
 | Caddy (HTTPS) | `docker compose logs caddy` | — |
 
-The log never contains message text, names or full phone numbers (numbers are shown as 98******10).
+The log never contains message text, names, phone numbers (shown as [phone]) or email addresses ([email]). IP addresses and chat ids appear only as a short code like `client-3f9a1c0b2d` or `chat-7e21aa90c4`: the same code always means the same address or chat, so related lines can be matched. Enquiries, tickets and callbacks are logged by reference (E-1001, T-1001, C-1001).
 
 What the important lines mean:
 
@@ -124,8 +124,8 @@ What the important lines mean:
 | `Provider failed: ...` | The AI did not answer (section 1) |
 | `Email N to <role> failed (try X of 5)` | Email problem (section 3) |
 | `Possible attack on the staff login: ...` | Many wrong staff passwords from many addresses. Wrong attempts are slowed down; nobody is locked out. If it goes on for hours, change `ADMIN_PASSWORD` and restart |
-| `Staff login blocked for <address>` | One address typed 5 wrong passwords; it can try again after 15 minutes |
-| `Rate limit hit for a chat session` | Someone sent messages very fast; they were asked to wait a minute |
+| `Staff login blocked for client-<code>` | One address typed 5 wrong passwords; it can try again after 15 minutes |
+| `Rate limit hit (client-<code>, chat-<code>)` | Someone sent messages very fast; they were asked to wait a minute |
 | `Setting problem: ...` | A mistake in `.env`; read the message |
 | `Reply had N contact detail(s) not in the knowledge` | The AI made up an email or phone number and was corrected; if frequent, check the model |
 | `Reminder job made N notification(s)` | Normal: reminders or escalations were sent |

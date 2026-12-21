@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from pydantic import BaseModel
 
 from . import config, db, jobs, notify, retention, unanswered
+from .logs import short_id
 from .ratelimit import key_hash
 
 log = logging.getLogger("chatbot.staff")
@@ -173,11 +174,11 @@ async def login(request: Request, password: str = Form("")):
     if not expected:
         return _login_page("Staff login is switched off: set ADMIN_PASSWORD in .env (at least 12 characters) and restart the server.", 503)
     if _too_many_failures(ip):
-        log.warning("Staff login blocked for %s: too many failed attempts", ip)
+        log.warning("Staff login blocked for client-%s: too many failed attempts", short_id(ip))
         return _login_page("Too many wrong attempts. Please wait 15 minutes and try again.", 429)
     if not hmac.compare_digest(password.encode("utf-8"), expected.encode("utf-8")):
         delay = _record_failure(ip)
-        log.warning("Staff login failed from %s", ip)
+        log.warning("Staff login failed from client-%s", short_id(ip))
         if delay:
             await asyncio.sleep(delay)  # waits without holding a server thread
         return _login_page("Wrong password.", 401)
@@ -188,7 +189,7 @@ async def login(request: Request, password: str = Form("")):
         conn.execute("INSERT INTO staff_sessions (token_hash, created_at, expires_at, last_used_at) VALUES (?, ?, ?, ?)",
                      (_token_hash(token), now, now + SESSION_SECONDS, now))
         conn.execute("DELETE FROM rate_limit_events WHERE bucket = ? AND key_hash = ?", (FAILED, key_hash(ip)))
-    log.info("Staff login from %s", ip)
+    log.info("Staff login from client-%s", short_id(ip))
     response = RedirectResponse("/staff", status_code=303)
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
                         secure=request.url.scheme == "https", path="/staff")

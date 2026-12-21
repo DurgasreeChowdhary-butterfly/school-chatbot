@@ -109,8 +109,9 @@ def test_per_ip_rate_limit(client, fake, monkeypatch):
 # ---------- Phone numbers in logs ----------
 
 def test_phone_numbers_are_masked_in_text():
-    assert mask_phones("call 9876543210 now") == "call 98******10 now"
-    assert mask_phones("+91 98765 43210") == "98******10"
+    # Since 21 Dec 2026 no part of a phone number is logged (it was "98******10" before).
+    assert mask_phones("call 9876543210 now") == "call [phone] now"
+    assert mask_phones("+91 98765 43210") == "[phone]"
     assert mask_phones("ticket T-1001 at 2026-10-21") == "ticket T-1001 at 2026-10-21"
 
 
@@ -124,7 +125,7 @@ def test_log_handler_masks_phone_numbers():
         logger.warning("Parent mobile is %s", "9876543210")
     finally:
         logger.removeHandler(handler)
-    assert "9876543210" not in stream.getvalue() and "98******10" in stream.getvalue()
+    assert "9876543210" not in stream.getvalue() and "[phone]" in stream.getvalue()
 
 
 def test_saving_details_never_logs_the_full_number(client, fake, caplog):

@@ -2,6 +2,14 @@
 #   docker compose up -d --build     start (or update after changing code)
 #   docker compose ps                 both services should say "running" and the chatbot "(healthy)"
 #   docker compose logs -f chatbot    see the server log
+# Keep each service's log small: at most 3 files of 10 MB, the oldest is deleted (logs hold no personal data,
+# see backend/app/logs.py, but they must not fill the disk).
+x-logging: &small-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   chatbot:
     build: .
@@ -19,6 +27,7 @@ services:
       inside:
         ipv4_address: ${CHATBOT_IP:-172.30.0.3}
     restart: unless-stopped
+    logging: *small-logs
 
   caddy:
     image: caddy:2.8.4
@@ -37,6 +46,7 @@ services:
       inside:
         ipv4_address: ${CADDY_IP:-172.30.0.2}   # fixed, so the chatbot can trust exactly this address
     restart: unless-stopped
+    logging: *small-logs
 
 # A private network with fixed addresses. The chatbot must know Caddy's address in advance to trust the visitor
 # address only from Caddy. If 172.30.0.0/24 is already used on the server, set CHATBOT_SUBNET, CADDY_IP and

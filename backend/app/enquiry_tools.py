@@ -5,7 +5,7 @@ import logging
 from . import db, routing
 from .llm.base import ToolSpec
 from .notify import queue, send_queued
-from .validation import clean_name, clean_text, made_up, match_choice, mask_mobile, normalize_mobile
+from .validation import clean_name, clean_text, made_up, match_choice, normalize_mobile
 
 log = logging.getLogger("chatbot.enquiries")
 
@@ -175,14 +175,14 @@ def confirm_enquiry(args: dict, ctx) -> dict:
 
     send_queued([mail])  # sending happens after the commit, outside the transaction
     if existing:
-        log.info("Duplicate enquiry for %s added to %s", mask_mobile(d["mobile"]), ref)
+        log.info("Repeat enquiry from the same mobile added to %s", ref)
         return {
             "status": "already_registered",
             "ref": ref,
             "message": "We already have an enquiry from this mobile number, so a note was added to it "
                        "instead of creating a new one. Tell the person the reference.",
         }
-    log.info("Enquiry %s saved for %s", ref, mask_mobile(d["mobile"]))
+    log.info("Enquiry %s saved", ref)
     return {
         "status": "saved",
         "ref": ref,
