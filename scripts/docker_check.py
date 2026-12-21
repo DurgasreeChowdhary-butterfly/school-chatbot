@@ -22,9 +22,9 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(url: str, password: str, chat: bool, limit: int) -> list[tuple[str, bool, str]]:
+def run(url: str, password: str, chat: bool, limit: int, verify: bool = True) -> list[tuple[str, bool, str]]:
     results = []
-    with httpx.Client(base_url=url, timeout=60, follow_redirects=False) as c:
+    with httpx.Client(base_url=url, timeout=60, follow_redirects=False, verify=verify) as c:
         try:
             h = c.get("/health")
             ok = h.status_code == 200 and h.json().get("database") == "ok"
@@ -38,12 +38,18 @@ def run(url: str, password: str, chat: bool, limit: int) -> list[tuple[str, bool
             ok = r.status_code == 200 and reply and "having trouble" not in reply
             results.append(("chat", bool(ok), reply[:120] or f"HTTP {r.status_code}"))
 
-        if password:
+        page = c.get("/staff")
+        if page.status_code != 200 or 'name="email"' not in page.text:
+            results.append(("staff login", False, f"login page: HTTP {page.status_code}"))
+        elif password:
             r = c.post("/staff/login", data={"password": password})
-            ok = r.status_code == 303 and "staff_session" in r.headers.get("set-cookie", "")
-            results.append(("staff login", ok, f"HTTP {r.status_code}"))
+            if r.status_code == 403 and "switched off" in r.text:   # normal once personal accounts are in use
+                results.append(("staff login", True, "login page works; shared password switched off (personal accounts)"))
+            else:
+                ok = r.status_code == 303 and "staff_session" in r.headers.get("set-cookie", "")
+                results.append(("staff login", ok, f"shared password login: HTTP {r.status_code}"))
         else:
-            results.append(("staff login", False, "ADMIN_PASSWORD is empty in .env"))
+            results.append(("staff login", True, "login page works (no ADMIN_PASSWORD given, login not tried)"))
 
         codes = []
         for n in range(limit + 1):
@@ -60,12 +66,17 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://localhost")
     parser.add_argument("--no-chat", action="store_true")
+    parser.add_argument("--env-file", default=str(ROOT / ".env"),
+                        help="where to read ADMIN_PASSWORD and CHAT_LIMIT_PER_IP (local test: deploy/local-test.env)")
+    parser.add_argument("--insecure", action="store_true",
+                        help="accept Caddy's own certificate for https://localhost (local tests only, never a real server)")
     args = parser.parse_args()
-    from dotenv import load_dotenv
-    load_dotenv(ROOT / ".env")
-    password = os.getenv("ADMIN_PASSWORD", "").strip()
-    limit = int(os.getenv("CHAT_LIMIT_PER_IP", "").strip() or 40)
-    results = run(args.url.rstrip("/"), password, not args.no_chat, limit)
+    from dotenv import dotenv_values
+    settings = {**dotenv_values(args.env_file), **{k: v for k, v in os.environ.items() if k in ("ADMIN_PASSWORD",
+                                                                                                   "CHAT_LIMIT_PER_IP")}}
+    password = (settings.get("ADMIN_PASSWORD") or "").strip()
+    limit = int((settings.get("CHAT_LIMIT_PER_IP") or "").strip() or 40)
+    results = run(args.url.rstrip("/"), password, not args.no_chat, limit, verify=not args.insecure)
     for name, ok, detail in results:
         print(f"  [{'x' if ok else ' '}] {name}: {detail}")
     passed = all(ok for _, ok, _ in results)

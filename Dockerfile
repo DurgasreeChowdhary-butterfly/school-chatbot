@@ -1,8 +1,12 @@
 # School chatbot server. Build and start with: docker compose up -d --build   (see docs/deploy.md)
 FROM python:3.12-slim
 
+# TZ: the school's local time. Without it the container runs on UTC, so every saved time would be 5.5 hours behind,
+# the bot's "today" would be wrong between midnight and 5:30, and working-day reminders would shift. Override with TZ
+# in .env for a school elsewhere. (Found in the first real Docker run, 21 Dec 2026.)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Asia/Kolkata \
     DB_PATH=/app/data/chatbot.db \
     FORWARDED_ALLOW_IPS=127.0.0.1
 

@@ -10,3 +10,6 @@ data/
 docs/
 tests/
 *.db
+# School documents and drafts waiting for review: never needed by the server image.
+incoming/
+drafts/

@@ -73,7 +73,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 50 | Backup and restore | DONE | `backup_db.py`, `restore_db.py`; `test_backup.py`, `test_backup_restore.py` | - |
 | 51 | Pinned package versions | DONE | `requirements.lock.txt`; `test_lock.py` | - |
 | 52 | Proxy header trust (rate limit sees the real visitor behind Caddy) | DONE | `test_proxy_headers.py` | - |
-| 53 | Docker + Caddy package | PARTIAL | `Dockerfile`, `docker-compose.yml`, `deploy/Caddyfile`; `test_docker_setup.py` checks the config only. The image has never been built or run | C |
+| 53 | Docker + Caddy package | DONE | First real build and run 21 Dec 2026 (Docker Desktop, local test settings): HTTPS via Caddy, smoke test, data survives down/up, accounts, backup/restore and check_kb inside the container, no IPs in logs, log rotation, non-root, no secrets in the image; fixed: time zone (was UTC). docs/runbook.md section 10. Not yet on a real server | - |
 | 54 | Deployed server with domain and HTTPS | NOT STARTED | Nothing deployed; CHATBOT_DOMAIN not set | B |
 | 55 | Nightly backup and purge scheduled | NOT STARTED | Only described in `docs/deploy.md`; needs a server | B |
 | 56 | Staff guide and runbook | DONE | `docs/staff-guide.md`, `docs/runbook.md` (documents; no test applies) | - |

@@ -658,11 +658,11 @@ proxy that is not the client).
 10. **Automatic answer checks look for key facts and phrases** (docs/test-checks.json); they can pass a clumsy answer
     or fail an unusual correct one, and must be updated with the real content. A person should still read answers.
 11. **Browser support** was tested in headless Chromium and Chrome on Windows (desktop and phone size), not Safari/Firefox or a real phone.
-12. **Not deployed.** The Docker image was never built here (Docker Desktop was not running); follow docs/deploy.md on a test machine first.
+12. **Not deployed to a real server yet.** The Docker set-up was built and run locally on 21 Dec 2026 (docs/runbook.md section 10); repeat that checklist on the real server.
 13. **Old records are deleted only if the nightly purge is scheduled** (docs/deploy.md); deletion on request is on the staff page.
 14. **Package versions are pinned** (requirements.lock.txt); updates must be made on purpose, with tests and `pip-audit`.
 15. **Simulated users: only 1 of 10 planned runs per scenario** before the free quota ran out (all passed); not
     continued in the third round (no live AI calls).
-17. **Docker has never been built or run here** (Docker Desktop was not running in any round).
+17. ~~Docker has never been built or run here~~: built and run on 21 Dec 2026; one fix (the container ran on UTC; it now uses TZ=Asia/Kolkata).
 16. **Document ingestion sorts lines by keywords**; drafts need a careful human edit, and conflicts are only checked
     for fees, holiday dates and role contacts.

@@ -44,3 +44,12 @@ def test_docker_check_script_against_a_server_run_like_the_image(tmp_path):
         proc.kill()
     assert [(name, ok) for name, ok, _ in results] == [
         ("health", True), ("chat", True), ("staff login", True), ("fake X-Forwarded-For ignored", True)]
+
+
+def test_image_uses_the_school_time_zone_and_never_loads_the_real_env_for_local_tests():
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "TZ=Asia/Kolkata" in dockerfile   # not UTC: saved times, "today" and reminders are local
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "env_file: ${CHATBOT_ENV_FILE:-.env}" in compose
+    local = (ROOT / "deploy" / "local-test.env").read_text(encoding="utf-8")
+    assert "LLM_PROVIDER=fake" in local and "API_KEY" not in local and "TEST_MODE=true" in local

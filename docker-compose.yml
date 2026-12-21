@@ -13,7 +13,9 @@ x-logging: &small-logs
 services:
   chatbot:
     build: .
-    env_file: .env
+    # The server's settings. A local test uses deploy/local-test.env instead (fake AI, no keys):
+    #   CHATBOT_ENV_FILE=deploy/local-test.env CHATBOT_DOMAIN=localhost docker compose up -d --build
+    env_file: ${CHATBOT_ENV_FILE:-.env}
     environment:
       DB_PATH: /app/data/chatbot.db
       FORWARDED_ALLOW_IPS: ${CADDY_IP:-172.30.0.2}   # only Caddy may say who the visitor is (tests/test_proxy_headers.py)

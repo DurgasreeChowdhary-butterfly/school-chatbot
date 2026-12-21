@@ -52,7 +52,7 @@ Fill in these values. Keep `.env` private: only the person running the server sh
 | `MODEL_NAME` | the model, e.g. `gemini-3.5-flash-lite` | Compare models first with `scripts/compare_models.py` |
 | `LLM_TEMPERATURE` | leave empty | Google recommends the default for Gemini 3 (docs/consistency-report.md) |
 | `DEMO_MODE` | `true` while testing, `false` when live | `false` removes the "Demo" labels |
-| `ADMIN_PASSWORD` | a long password (16+ characters) | For the staff page `/staff`. Empty = staff page off |
+| `ADMIN_PASSWORD` | a long password (16+ characters) | Shared staff page password, only until the first Admin account has logged in and chosen its own password (docs/runbook.md section 9) |
 | `ALLOWED_ORIGINS` | `https://www.yourschool.in,https://yourschool.in` | Every website address that shows the chat (step 7) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | from the email provider, e.g. `smtp.gmail.com`, `587`, `starttls` | Empty `SMTP_HOST` = no email, outbox only |
 | `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | the sending mailbox and its (app) password | Use a dedicated mailbox, e.g. chatbot@yourschool.in |
@@ -60,6 +60,8 @@ Fill in these values. Keep `.env` private: only the person running the server sh
 | `TEST_RECIPIENT` | your own email address | Used while `TEST_MODE=true`. Check email with `docker compose exec chatbot python scripts/send_test_email.py` |
 | `COUNSELLOR_EMAIL_PILOT` | optional | Overrides the counsellor email in routing.json |
 | `RETENTION_MONTHS` | `12` (or what the privacy notice says) | Older closed records are deleted by the nightly purge (step 8) |
+| `TZ` | `Asia/Kolkata` (the default) | The school's time zone: saved times, "today" and reminders use it |
+| `LOGIN_CONCURRENCY`, `LOGIN_WAIT_SECONDS` | leave the defaults (2, 5) | Password checks at once, and how long an extra login waits |
 | `CHAT_LIMIT_PER_SESSION`, `CHAT_LIMIT_PER_IP`, `HISTORY_LIMIT` | leave the defaults (12, 40, 20) | Raise the IP limit if many parents share one school network |
 
 `DB_PATH` is set by `docker-compose.yml` (the database lives in a Docker volume); do not set it in `.env`.

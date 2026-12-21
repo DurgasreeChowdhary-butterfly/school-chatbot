@@ -142,11 +142,15 @@ What the important lines mean:
 Each staff member logs in with their own email and password. The shared ADMIN_PASSWORD keeps working only until
 the first Admin has logged in and chosen their own password (see "The shared password" below).
 
-Run these on the server, in the project folder. On Windows, start each line with `.venv\Scripts\python.exe`; with
-Docker, start it with `docker compose exec chatbot python`.
+**Where to type the commands.** On the server, in the project folder, start each command with
+`docker compose exec chatbot python`. On your own computer (Windows, without Docker), start it with
+`.venv\Scripts\python.exe` and use backslashes: `.venv\Scripts\python.exe scripts\staff_accounts.py list`.
 
 **Add a person**
-1. Run: `.venv\Scripts\python.exe scripts\staff_accounts.py add --name "Priya Rao" --email priya@school.in --role "Accounts office"`
+1. Run:
+   ```bash
+   docker compose exec chatbot python scripts/staff_accounts.py add --name "Priya Rao" --email priya@school.in --role "Accounts office"
+   ```
 2. The screen shows a **temporary password** (like `yu9h-kk93-6ndq-uw27`). It is shown only this once.
 3. Give it to the person yourself, in person or by phone. **Do not email it.**
 4. They choose their own password the first time they log in.
@@ -154,14 +158,22 @@ Docker, start it with `docker compose exec chatbot python`.
 Roles: Admission counsellor, Front office, Accounts office, Transport coordinator, Principal, Vice principal,
 Class teacher, Coordinator (from routing.json), or Admin. Capital letters do not matter.
 
-**See who has an account:** `.venv\Scripts\python.exe scripts\staff_accounts.py list` (it never shows passwords).
+**See who has an account** (it never shows passwords):
+```bash
+docker compose exec chatbot python scripts/staff_accounts.py list
+```
 
-**Someone forgot their password:** `.venv\Scripts\python.exe scripts\staff_accounts.py reset-password priya@school.in`.
-Their old password stops working. Hand over the new temporary password as above.
+**Someone forgot their password** (their old password stops working, and they are logged out everywhere):
+```bash
+docker compose exec chatbot python scripts/staff_accounts.py reset-password priya@school.in
+```
+Hand over the new temporary password as above.
 
-**Someone leaves the school:** `.venv\Scripts\python.exe scripts\staff_accounts.py disable priya@school.in`.
-They can no longer log in. Nothing is deleted, so what they did stays on record. To undo:
-`.venv\Scripts\python.exe scripts\staff_accounts.py enable priya@school.in`.
+**Someone leaves the school** (they are logged out at once; nothing is deleted, so what they did stays on record):
+```bash
+docker compose exec chatbot python scripts/staff_accounts.py disable priya@school.in
+docker compose exec chatbot python scripts/staff_accounts.py enable priya@school.in     # to undo
+```
 
 If something is wrong (an unknown email, a role that does not exist, an email that already has an account), the
 script says "Nothing was changed." and why.
@@ -182,12 +194,63 @@ Changing a password (or a reset by you) logs that person out everywhere else. Di
 - So: create your Admin account first, log in with it and choose your password, then create the others.
 
 **All Admins are locked out (forgot the password, or every Admin account is disabled)**
-Nothing can be fixed from the website; do this on the server, in the project folder:
-1. See the accounts: `.venv\Scripts\python.exe scripts\staff_accounts.py list`
-2. If the Admin account is disabled: `.venv\Scripts\python.exe scripts\staff_accounts.py enable admin@school.in`
-3. Make a new temporary password: `.venv\Scripts\python.exe scripts\staff_accounts.py reset-password admin@school.in`
+Nothing can be fixed from the website. On the server, in the project folder:
+1. See the accounts:
+   `docker compose exec chatbot python scripts/staff_accounts.py list`
+2. If the Admin account is disabled:
+   `docker compose exec chatbot python scripts/staff_accounts.py enable admin@school.in`
+3. Make a new temporary password:
+   `docker compose exec chatbot python scripts/staff_accounts.py reset-password admin@school.in`
 4. Log in with it on the staff page and choose a new password.
-5. If no Admin account exists at all, create one: `.venv\Scripts\python.exe scripts\staff_accounts.py add --name "..." --email ... --role Admin`
+5. If no Admin account exists at all, create one:
+   `docker compose exec chatbot python scripts/staff_accounts.py add --name "..." --email ... --role Admin`
+
+If the chatbot container is not running, use `docker compose run --rm chatbot python ...` instead of
+`docker compose exec chatbot python ...` (it starts a one-off copy with the same database).
+On your own computer without Docker, the same steps are `.venv\Scripts\python.exe scripts\staff_accounts.py ...`.
 
 **"The login is busy right now"**: more than `LOGIN_CONCURRENCY` (default 2) password checks were waiting for more
 than `LOGIN_WAIT_SECONDS` (default 5). It clears in seconds; chat is never slowed down by logins. Both are in `.env`.
+
+## 10. First deploy checklist
+
+Verified on 21 Dec 2026 with Docker Desktop on the development computer (local test settings, fake AI, no email).
+Repeat it on the real server before the school uses the chatbot; on the server, use the real `.env` and domain.
+
+**Local test start** (never uses your real `.env` or API key):
+```bash
+CHATBOT_ENV_FILE=deploy/local-test.env CHATBOT_DOMAIN=localhost docker compose up -d --build
+```
+(PowerShell: `$env:CHATBOT_ENV_FILE="deploy/local-test.env"; $env:CHATBOT_DOMAIN="localhost"; docker compose up -d --build`.)
+With `localhost`, Caddy makes its own certificate, so the browser warns about it: that is expected locally only.
+
+**Smoke test** (health, one chat, staff login page, and fake X-Forwarded-For headers must still hit the rate limit):
+```bash
+python scripts/docker_check.py --url https://your-domain             # on the real server: no --insecure
+python scripts/docker_check.py --url https://localhost --insecure --env-file deploy/local-test.env   # local test
+```
+`--env-file` says where to read ADMIN_PASSWORD and CHAT_LIMIT_PER_IP (default `.env`). `--no-chat` skips the chat
+message (one AI request on a real server). Wait a minute before chatting again: the last check uses up the limit.
+
+| Checked | How | Result 21 Dec 2026 |
+|---|---|---|
+| Image builds | `docker compose build` | 144 s the first time (base image download), 42 s after a change; 260 MB |
+| Runs as a normal user, not root | `docker compose exec chatbot id` | uid 1000 (chatbot); cannot change its own code |
+| Nothing secret in the image | `docker history`, and the files in the image searched for every value in `.env` | none found; no `.env`, database, tests, docs, `incoming/` or `drafts/` in the image |
+| HTTPS through Caddy | `https://localhost/health` | `{"status":"ok","database":"ok"}` |
+| Chat window, one chat, staff login page | `/widget/chat.js`, `/demo`, `/chat`, `/staff` | all answer; the login page has the email field |
+| Smoke test | `scripts/docker_check.py` | all 4 checks passed (the rate limit holds behind Caddy) |
+| Database survives `docker compose down` / `up` | an enquiry saved before, seen on the staff page after | kept (named volume `chatbot-data`) |
+| Staff accounts inside the container | `staff_accounts.py add`, `list`, `reset-password` | work |
+| Backup, copy off the server, restore | section 8 of docs/deploy.md: `backup_db.py`, `docker compose cp`, `stop`, `run --rm ... restore_db.py`, `start` | worked; the old database was kept for undo |
+| Content checker inside the container | `docker compose exec chatbot python scripts/check_kb.py` | passes in demo mode; `--live` lists 19 things (dummy content) |
+| No visitor IP addresses in logs | `docker compose logs` | only `client-<code>`; Caddy writes no access log |
+| Log size limited | `docker inspect -f '{{.HostConfig.LogConfig}}' <container>` | json-file, 10 MB x 3, both containers |
+| Local time | `docker compose exec chatbot date` | **was UTC (fixed)**: the image now sets `TZ=Asia/Kolkata` |
+
+**Two things to know on Windows.** Git Bash changes paths that start with `/` (for example `/app/data/backups/...`
+becomes `D:/Git/app/...`), so `restore_db.py /app/data/...` fails with "There is no file". Run Docker commands in
+PowerShell, or first type `export MSYS_NO_PATHCONV=1` in Git Bash. On a Linux server this does not happen.
+
+**Stop the local test:** `docker compose down` (keeps the data volume). `docker compose down -v` also deletes the
+test database: never run `-v` on the real server.
