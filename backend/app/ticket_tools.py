@@ -1,14 +1,19 @@
 """Concern tickets and callback requests: create_ticket, get_ticket_status, request_callback.
 Categories and who handles them come from kb/<campus>/routing.json (mirrors escalation.md)."""
+import hashlib
 import logging
 import re
+from datetime import datetime, timedelta
 
 from . import db, routing
+from .enquiry_tools import SAVE_FAILED
 from .llm.base import ToolSpec
-from .notify import notify
+from .notify import notify, queue, send_queued
 from .validation import clean_name, clean_text, made_up, mask_mobile, normalize_mobile
 
 log = logging.getLogger("chatbot.tickets")
+
+REPEAT_MINUTES = 10  # the same concern from the same chat within this time is the same ticket
 
 MAX_FAILED_LOOKUPS = 5  # per chat session, to stop guessing of ticket numbers or mobiles
 NO_MATCH = ("No ticket matches that reference and mobile number. Ask the person to check both. "
@@ -83,21 +88,40 @@ def create_ticket(args: dict, ctx) -> dict:
         return {"error": "Some details need fixing. Ask the person about these only.", "problems": problems}
 
     urgent = bool(category.get("urgent"))
-    row = db.insert("tickets", {
-        "campus": campus, "category": category["name"], "description": description, "parent_name": name,
-        "mobile": mobile, "urgent": int(urgent), "first_contact": category["first"],
-        "backup_contact": category["backup"], "consent_at": ctx.session.consent_at,
-    })
-    body = (f"Ticket {row['ref']}{' URGENT' if urgent else ''}\nCategory: {row['category']}\n"
-            f"Concern: {description}\nParent: {name}\nMobile: {mobile}")
     first = routing.role(campus, category["first"])
-    notify(campus, first, f"{'URGENT ' if urgent else ''}New ticket {row['ref']}: {row['category']}",
-           body, row["ref"], "ticket", urgent=urgent)
-    if urgent:
-        # Safety concerns: tell the backup and the front office straight away too.
-        for role in {category["backup"], routing.load(campus)["front_office"]} - {category["first"]}:
-            notify(campus, routing.role(campus, role), f"URGENT ticket {row['ref']}: {row['category']}",
-                   body, row["ref"], "ticket", urgent=True)
+    key = _session_key(ctx.session.id)
+    # Check for the same concern, save the ticket and queue its emails in ONE transaction: two copies of the same
+    # concern (two tool calls, a resent message, two requests at once) give one ticket, and a failure saves nothing.
+    try:
+        with db.transaction() as conn:
+            repeat = _same_concern(conn, key, category["name"], description)
+            if repeat:
+                log.info("Same concern sent again; ticket %s already registered", repeat)
+                return {
+                    "status": "already_registered",
+                    "ref": repeat,
+                    "message": f"This concern is already registered with reference {repeat}. Tell the person "
+                               f"\"Your concern is already registered, reference {repeat}.\" Do not log it again.",
+                }
+            row = db.insert("tickets", {
+                "campus": campus, "category": category["name"], "description": description, "parent_name": name,
+                "mobile": mobile, "urgent": int(urgent), "first_contact": category["first"],
+                "backup_contact": category["backup"], "consent_at": ctx.session.consent_at, "session_key": key,
+            }, conn=conn)
+            body = (f"Ticket {row['ref']}{' URGENT' if urgent else ''}\nCategory: {row['category']}\n"
+                    f"Concern: {description}\nParent: {name}\nMobile: {mobile}")
+            mails = [queue(campus, first, f"{'URGENT ' if urgent else ''}New ticket {row['ref']}: {row['category']}",
+                           body, row["ref"], "ticket", urgent=urgent, conn=conn)]
+            if urgent:
+                # Safety concerns: tell the backup and the front office straight away too.
+                for role in {category["backup"], routing.load(campus)["front_office"]} - {category["first"]}:
+                    mails.append(queue(campus, routing.role(campus, role),
+                                       f"URGENT ticket {row['ref']}: {row['category']}",
+                                       body, row["ref"], "ticket", urgent=True, conn=conn))
+    except Exception:
+        log.exception("Saving the ticket failed; nothing was saved")
+        return SAVE_FAILED
+    send_queued(mails)  # after the commit, outside the transaction
     log.info("Ticket %s (%s) created for %s", row["ref"], row["category"], mask_mobile(mobile))
 
     result = {
@@ -113,6 +137,25 @@ def create_ticket(args: dict, ctx) -> dict:
         result["message"] = (f"This is urgent. Tell the person to call the front office now on {phone}, "
                              f"and that the principal has been alerted. Then give the ticket reference.")
     return result
+
+
+def _session_key(session_id: str) -> str:
+    """A one-way code for the chat, stored on the ticket instead of the session id (which would let someone
+    who sees the tickets export continue that chat)."""
+    return hashlib.sha256(session_id.encode()).hexdigest()[:16]
+
+
+def _normal(text: str) -> str:
+    """Lowercase, trimmed, extra spaces removed: 'The bus  was LATE ' and 'the bus was late' are the same."""
+    return " ".join(text.lower().split())
+
+
+def _same_concern(conn, key: str, category: str, description: str) -> str | None:
+    """The reference of a ticket from this chat, same category and same concern text, in the last 10 minutes."""
+    since = (datetime.now() - timedelta(minutes=REPEAT_MINUTES)).isoformat(timespec="seconds")
+    rows = conn.execute("SELECT ref, description FROM tickets WHERE session_key = ? AND category = ? "
+                        "AND created_at >= ? ORDER BY id", (key, category, since)).fetchall()
+    return next((r["ref"] for r in rows if _normal(r["description"]) == _normal(description)), None)
 
 
 def get_ticket_status(args: dict, ctx) -> dict:

@@ -86,8 +86,9 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 63 | Partial-content mode (claimed in old notes) | NOT STARTED | No code or setting found | C |
 | 64 | `check_kb.py --partial` (claimed in old notes) | NOT STARTED | `check_kb.py` has only `--kb`, `--config`, `--live` (the `--partial` that exists is in `approve_kb.py`, item 39) | C |
 | 65 | Hand-off answers test, 25/25 (claimed) | NOT STARTED | No such test; only 2 hand-off cases in `generate_checks.py` (lines 210, 290) | D |
-| 66 | Duplicate-save protection for enquiries (same "yes" twice in a row, or twice at the same moment x20) | DONE | `enquiry_tools.confirm_enquiry` claims and saves in one transaction (`db.transaction`); `test_duplicate_save.py` (found a real double save before the fix, 21 Dec 2026). Tickets have no confirm step | - |
+| 66 | Duplicate-save protection for enquiries (same "yes" twice in a row, or twice at the same moment x20) | DONE | `enquiry_tools.confirm_enquiry` claims and saves in one transaction (`db.transaction`); `test_duplicate_save.py` (found a real double save before the fix, 21 Dec 2026). Enquiry emails are queued in the same transaction | - |
 | 67 | Burst test (claimed) | NOT STARTED | No burst test; `test_hardening.py` has simple per-session and per-IP limit tests | C |
+| 68 | Duplicate-ticket protection (two calls in one turn, resent message, same moment x20; a different concern is still a new ticket) and ticket emails queued in the same transaction | DONE | `ticket_tools.create_ticket` (same chat + category + tidied text within 10 minutes, one transaction); `test_duplicate_save.py` | - |
 
 ## Suggested next 3 build steps from bucket C
 

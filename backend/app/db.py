@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     reminded_at TEXT,
-    escalated_at TEXT
+    escalated_at TEXT,
+    session_key TEXT
 );
 CREATE TABLE IF NOT EXISTS callbacks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -113,6 +114,8 @@ NEW_OUTBOX_COLUMNS = {"priority": "INTEGER NOT NULL DEFAULT 0", "attempts": "INT
                       "next_try_at": "TEXT", "sent_at": "TEXT", "sent_to": "TEXT DEFAULT ''"}
 # The reference of the enquiry this chat saved, so a repeated "yes" is told "already saved" (added Dec 2026).
 NEW_SESSION_COLUMNS = {"saved_enquiry_ref": "TEXT"}
+# A one-way code for the chat a ticket came from (not the session id itself), to spot the same concern sent twice.
+NEW_TICKET_COLUMNS = {"session_key": "TEXT"}
 
 # Reference prefixes shown to people: E-1001, T-1001, C-1001.
 PREFIX = {"enquiries": "E", "tickets": "T", "callbacks": "C"}
@@ -131,7 +134,8 @@ def init_db(path: Path | str | None = None) -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
         # Databases made before these columns existed get them added.
-        for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS)):
+        for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS),
+                                   ("tickets", NEW_TICKET_COLUMNS)):
             existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             for column, kind in new_columns.items():
                 if column not in existing:
@@ -209,10 +213,10 @@ def list_rows(table: str) -> list[dict]:
         return [dict(r) for r in conn.execute(f"SELECT * FROM {table} ORDER BY id DESC")]
 
 
-def add_outbox(row: dict) -> dict:
+def add_outbox(row: dict, conn=None) -> dict:
     row = {**row, "created_at": now()}
     cols = ", ".join(row)
     marks = ", ".join("?" for _ in row)
-    with connect() as conn:
-        cur = conn.execute(f"INSERT INTO outbox ({cols}) VALUES ({marks})", list(row.values()))
-        return dict(conn.execute("SELECT * FROM outbox WHERE id = ?", (cur.lastrowid,)).fetchone())
+    with _use(conn) as c:
+        cur = c.execute(f"INSERT INTO outbox ({cols}) VALUES ({marks})", list(row.values()))
+        return dict(c.execute("SELECT * FROM outbox WHERE id = ?", (cur.lastrowid,)).fetchone())

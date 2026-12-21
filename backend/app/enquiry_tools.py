@@ -4,10 +4,15 @@ import logging
 
 from . import db, routing
 from .llm.base import ToolSpec
-from .notify import notify
+from .notify import queue, send_queued
 from .validation import clean_name, clean_text, made_up, match_choice, mask_mobile, normalize_mobile
 
 log = logging.getLogger("chatbot.enquiries")
+
+# A save that failed half way is rolled back completely; the person can simply try again.
+SAVE_FAILED = {"error": "save_failed",
+               "instruction": "Nothing was saved because of a problem on our side. Apologise, and ask the person to "
+                              "please try again in a moment. If it keeps failing, give them the front office number."}
 
 
 def specs(campus: str) -> list[ToolSpec]:
@@ -75,6 +80,7 @@ def submit_enquiry(args: dict, ctx) -> dict:
                             "previous_school": (previous, "optional"), "reason": (reason, "optional")}, ctx.said)
     if problems:
         ctx.session.pending_enquiry = None
+        _forget_saved(ctx.session.id)  # a new enquiry has started: a "yes" now is not about the saved one
         return {"error": "Some details need fixing. Ask the person about these only.", "problems": problems}
 
     details = {
@@ -88,6 +94,7 @@ def submit_enquiry(args: dict, ctx) -> dict:
         pass
     else:
         ctx.session.pending_enquiry = {"details": details, "turn": ctx.session.turn}
+        _forget_saved(ctx.session.id)
     return {
         "status": "needs_confirmation",
         "summary": details,
@@ -110,6 +117,12 @@ def _saved_ref(conn, session_id: str) -> str | None:
     return row["saved_enquiry_ref"] if row else None
 
 
+def _forget_saved(session_id: str) -> None:
+    """The chat moved on to a new enquiry, so "already saved" must not be answered with the old reference."""
+    with db.connect() as conn:
+        conn.execute("UPDATE chat_sessions SET saved_enquiry_ref = NULL WHERE id = ?", (session_id,))
+
+
 def confirm_enquiry(args: dict, ctx) -> dict:
     pending = ctx.session.pending_enquiry
     if not pending:
@@ -127,33 +140,41 @@ def confirm_enquiry(args: dict, ctx) -> dict:
     counsellor = routing.counsellor(campus)
     ctx.session.pending_enquiry = None
 
-    # Claim the waiting enquiry and save it in ONE database transaction. If the same "yes" arrives twice at the
-    # same moment, only one request can clear pending_enquiry; the other waits, then sees it already saved.
-    with db.transaction() as conn:
-        claimed = conn.execute("UPDATE chat_sessions SET pending_enquiry = NULL "
-                               "WHERE id = ? AND pending_enquiry IS NOT NULL", (ctx.session.id,)).rowcount
-        if not claimed:
-            ref = _saved_ref(conn, ctx.session.id)
-            if ref:
-                log.info("Repeated confirmation ignored; enquiry %s already saved", ref)
-                return _already_saved(ref)
-            return {"error": "There is no checked enquiry. Collect the details and call submit_enquiry first."}
-        existing = db.find_one("enquiries", conn=conn, campus=campus, mobile=d["mobile"])
-        if existing:
-            note = (f"[{db.now()}] Repeat enquiry via chat: {d['child_name']} ({d['class_applying']}), "
-                    f"visit: {d['visit_preference']}")
-            db.update("enquiries", existing["ref"], conn=conn, notes=(existing["notes"] + "\n" + note).strip())
-            ref = existing["ref"]
-        else:
-            row = db.insert("enquiries", {**d, "campus": campus, "assigned_to": counsellor["role"],
-                                          "consent_at": ctx.session.consent_at}, conn=conn)
-            ref = row["ref"]
-        conn.execute("UPDATE chat_sessions SET saved_enquiry_ref = ? WHERE id = ?", (ref, ctx.session.id))
+    # Claim the waiting enquiry, save it and queue its email in ONE database transaction. If the same "yes"
+    # arrives twice at the same moment, only one request can clear pending_enquiry; the other waits, then sees it
+    # already saved. If anything fails, nothing at all is saved and the person can say yes again.
+    try:
+        with db.transaction() as conn:
+            claimed = conn.execute("UPDATE chat_sessions SET pending_enquiry = NULL "
+                                   "WHERE id = ? AND pending_enquiry IS NOT NULL", (ctx.session.id,)).rowcount
+            if not claimed:
+                ref = _saved_ref(conn, ctx.session.id)
+                if ref:
+                    log.info("Repeated confirmation ignored; enquiry %s already saved", ref)
+                    return _already_saved(ref)
+                return {"error": "There is no checked enquiry. Collect the details and call submit_enquiry first."}
+            existing = db.find_one("enquiries", conn=conn, campus=campus, mobile=d["mobile"])
+            if existing:
+                ref = existing["ref"]
+                note = (f"[{db.now()}] Repeat enquiry via chat: {d['child_name']} ({d['class_applying']}), "
+                        f"visit: {d['visit_preference']}")
+                db.update("enquiries", ref, conn=conn, notes=(existing["notes"] + "\n" + note).strip())
+                mail = queue(campus, routing.role(campus, existing["assigned_to"]),
+                             f"Repeat enquiry on {ref}", note, ref, "enquiry", conn=conn)
+            else:
+                row = db.insert("enquiries", {**d, "campus": campus, "assigned_to": counsellor["role"],
+                                              "consent_at": ctx.session.consent_at}, conn=conn)
+                ref = row["ref"]
+                mail = queue(campus, counsellor, f"New enquiry {ref}: {d['class_applying']}",
+                             _enquiry_body(row), ref, "enquiry", conn=conn)
+            conn.execute("UPDATE chat_sessions SET saved_enquiry_ref = ? WHERE id = ?", (ref, ctx.session.id))
+    except Exception:
+        log.exception("Saving the enquiry failed; nothing was saved")
+        ctx.session.pending_enquiry = pending  # still waiting, so the next "yes" can save it
+        return SAVE_FAILED
 
-    # Emails only after the save is committed (notify uses its own database connection).
+    send_queued([mail])  # sending happens after the commit, outside the transaction
     if existing:
-        notify(campus, routing.role(campus, existing["assigned_to"]),
-               f"Repeat enquiry on {ref}", note, ref, "enquiry")
         log.info("Duplicate enquiry for %s added to %s", mask_mobile(d["mobile"]), ref)
         return {
             "status": "already_registered",
@@ -161,13 +182,10 @@ def confirm_enquiry(args: dict, ctx) -> dict:
             "message": "We already have an enquiry from this mobile number, so a note was added to it "
                        "instead of creating a new one. Tell the person the reference.",
         }
-
-    notify(campus, counsellor, f"New enquiry {row['ref']}: {d['class_applying']}",
-           _enquiry_body(row), row["ref"], "enquiry")
-    log.info("Enquiry %s saved for %s", row["ref"], mask_mobile(d["mobile"]))
+    log.info("Enquiry %s saved for %s", ref, mask_mobile(d["mobile"]))
     return {
         "status": "saved",
-        "ref": row["ref"],
+        "ref": ref,
         "assigned_to": f"{counsellor['name']} ({counsellor['role']})",
         "message": "Tell the person their reference and that the admission counsellor will contact them.",
     }

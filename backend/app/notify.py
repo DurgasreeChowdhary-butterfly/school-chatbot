@@ -43,17 +43,30 @@ def notify(campus: str, to: dict, subject: str, body: str, related_ref: str, kin
            urgent: bool = False) -> dict:
     """Record a message to a staff role and send it. `to` is a role dict from routing.role().
     Urgent messages (safety tickets) are sent before everything else waiting in the outbox."""
+    row = queue(campus, to, subject, body, related_ref, kind, urgent)
+    send_queued([row])
+    return row
+
+
+def queue(campus: str, to: dict, subject: str, body: str, related_ref: str, kind: str,
+          urgent: bool = False, conn=None) -> dict:
+    """Only write the message to the outbox. Pass `conn` to do it inside the transaction that saves the record,
+    so a record is never saved without its email (or the other way round). Call send_queued() after the commit."""
     status = "pending" if smtp_configured() else "logged"
     row = db.add_outbox({
         "campus": campus, "to_role": to["role"], "to_email": to["email"], "subject": subject,
         "body": body, "related_ref": related_ref, "kind": kind, "status": status, "error": "",
         "priority": 1 if urgent else 0,
-    })
+    }, conn=conn)
     # The log gets the subject only, never personal details.
     log.info("Notification [%s] to %s: %s (%s)", kind, to["role"], subject, status)
-    if status == "pending":
-        _start_sending()
     return row
+
+
+def send_queued(rows: list[dict]) -> None:
+    """Start sending queued messages (outside any transaction: a slow mail server must not hold the database)."""
+    if any(r["status"] == "pending" for r in rows):
+        _start_sending()
 
 
 def _start_sending() -> None:
