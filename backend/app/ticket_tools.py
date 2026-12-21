@@ -8,12 +8,12 @@ from datetime import datetime, timedelta
 from . import db, routing
 from .enquiry_tools import SAVE_FAILED
 from .llm.base import ToolSpec
-from .notify import notify, queue, send_queued
+from .notify import queue, send_queued
 from .validation import clean_name, clean_text, made_up, mask_mobile, normalize_mobile
 
 log = logging.getLogger("chatbot.tickets")
 
-REPEAT_MINUTES = 10  # the same concern from the same chat within this time is the same ticket
+REPEAT_MINUTES = 10  # the same concern or callback request from the same chat within this time is not saved again
 
 MAX_FAILED_LOOKUPS = 5  # per chat session, to stop guessing of ticket numbers or mobiles
 NO_MATCH = ("No ticket matches that reference and mobile number. Ask the person to check both. "
@@ -94,7 +94,9 @@ def create_ticket(args: dict, ctx) -> dict:
     # concern (two tool calls, a resent message, two requests at once) give one ticket, and a failure saves nothing.
     try:
         with db.transaction() as conn:
-            repeat = _same_concern(conn, key, category["name"], description)
+            repeat = _recent_repeat(conn, "tickets", key,
+                                    lambda r: _normal(r["description"]) == _normal(description),
+                                    category=category["name"])
             if repeat:
                 log.info("Same concern sent again; ticket %s already registered", repeat)
                 return {
@@ -150,12 +152,14 @@ def _normal(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-def _same_concern(conn, key: str, category: str, description: str) -> str | None:
-    """The reference of a ticket from this chat, same category and same concern text, in the last 10 minutes."""
+def _recent_repeat(conn, table: str, key: str, same, **where) -> str | None:
+    """The reference of a ticket or callback saved from this chat in the last 10 minutes with the same `where`
+    columns and for which same(row) is true. Run inside the saving transaction, so two copies cannot both pass."""
     since = (datetime.now() - timedelta(minutes=REPEAT_MINUTES)).isoformat(timespec="seconds")
-    rows = conn.execute("SELECT ref, description FROM tickets WHERE session_key = ? AND category = ? "
-                        "AND created_at >= ? ORDER BY id", (key, category, since)).fetchall()
-    return next((r["ref"] for r in rows if _normal(r["description"]) == _normal(description)), None)
+    extra = "".join(f" AND {column} = ?" for column in where)
+    rows = conn.execute(f"SELECT * FROM {table} WHERE session_key = ? AND created_at >= ?{extra} ORDER BY id",
+                        (key, since, *where.values())).fetchall()
+    return next((r["ref"] for r in rows if same(r)), None)
 
 
 def get_ticket_status(args: dict, ctx) -> dict:
@@ -202,10 +206,32 @@ def request_callback(args: dict, ctx) -> dict:
         return {"error": "Some details need fixing. Ask the person about these only.", "problems": problems}
 
     front = routing.front_office(campus)
-    row = db.insert("callbacks", {"campus": campus, "name": name, "mobile": mobile, "reason": reason,
-                                  "assigned_to": front["role"], "consent_at": ctx.session.consent_at})
-    notify(campus, front, f"Callback request {row['ref']}",
-           f"Callback {row['ref']}\nName: {name}\nMobile: {mobile}\nAbout: {reason or '-'}", row["ref"], "callback")
+    key = _session_key(ctx.session.id)
+    # Same pattern as create_ticket: check for a repeat (same mobile and reason from this chat in the last
+    # 10 minutes), save and queue the email in ONE transaction; send after the commit.
+    try:
+        with db.transaction() as conn:
+            repeat = _recent_repeat(conn, "callbacks", key,
+                                    lambda r: _normal(r["reason"] or "") == _normal(reason or ""), mobile=mobile)
+            if repeat:
+                log.info("Same callback request sent again; %s already registered", repeat)
+                return {
+                    "status": "already_registered",
+                    "ref": repeat,
+                    "message": f"This callback request is already registered with reference {repeat}. Tell the "
+                               f"person \"Your callback request is already registered, reference {repeat}.\" "
+                               f"Do not request it again.",
+                }
+            row = db.insert("callbacks", {"campus": campus, "name": name, "mobile": mobile, "reason": reason,
+                                          "assigned_to": front["role"], "consent_at": ctx.session.consent_at,
+                                          "session_key": key}, conn=conn)
+            mail = queue(campus, front, f"Callback request {row['ref']}",
+                         f"Callback {row['ref']}\nName: {name}\nMobile: {mobile}\nAbout: {reason or '-'}",
+                         row["ref"], "callback", conn=conn)
+    except Exception:
+        log.exception("Saving the callback request failed; nothing was saved")
+        return SAVE_FAILED
+    send_queued([mail])  # after the commit, outside the transaction
     log.info("Callback %s requested for %s", row["ref"], mask_mobile(mobile))
     return {"status": "created", "ref": row["ref"],
             "message": "Tell the person the front office will call them back during office hours."}

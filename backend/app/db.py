@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS callbacks (
     status TEXT NOT NULL DEFAULT 'New',
     consent_at TEXT,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    session_key TEXT
 );
 CREATE TABLE IF NOT EXISTS outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,8 +115,10 @@ NEW_OUTBOX_COLUMNS = {"priority": "INTEGER NOT NULL DEFAULT 0", "attempts": "INT
                       "next_try_at": "TEXT", "sent_at": "TEXT", "sent_to": "TEXT DEFAULT ''"}
 # The reference of the enquiry this chat saved, so a repeated "yes" is told "already saved" (added Dec 2026).
 NEW_SESSION_COLUMNS = {"saved_enquiry_ref": "TEXT"}
-# A one-way code for the chat a ticket came from (not the session id itself), to spot the same concern sent twice.
+# A one-way code for the chat a ticket or callback came from (not the session id itself), to spot the same
+# request sent twice.
 NEW_TICKET_COLUMNS = {"session_key": "TEXT"}
+NEW_CALLBACK_COLUMNS = {"session_key": "TEXT"}
 
 # Reference prefixes shown to people: E-1001, T-1001, C-1001.
 PREFIX = {"enquiries": "E", "tickets": "T", "callbacks": "C"}
@@ -135,7 +138,7 @@ def init_db(path: Path | str | None = None) -> None:
         conn.executescript(SCHEMA)
         # Databases made before these columns existed get them added.
         for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS),
-                                   ("tickets", NEW_TICKET_COLUMNS)):
+                                   ("tickets", NEW_TICKET_COLUMNS), ("callbacks", NEW_CALLBACK_COLUMNS)):
             existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             for column, kind in new_columns.items():
                 if column not in existing:

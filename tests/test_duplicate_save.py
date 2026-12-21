@@ -32,6 +32,7 @@ CONCERN = {
     "parent_name": "Sample Parent",
     "mobile": "9876543210",
 }
+CALLBACK = {"name": "Sample Parent", "mobile": "9876543210", "reason": "Question about the fee payment"}
 ENQUIRY_OK = {"saved", "already_saved"}
 TICKET_OK = {"created", "already_registered"}
 
@@ -187,6 +188,55 @@ def test_a_different_concern_from_the_same_chat_is_a_new_ticket(client, fake):
     assert len(db.list_rows("tickets")) == 3
 
 
+# ---------- Callbacks ----------
+
+def test_same_callback_sent_twice_in_a_row_makes_one(client, fake):
+    [first] = tool_turn(client, fake, "please call me", ("request_callback", CALLBACK))
+    again = {**CALLBACK, "reason": "  question about the FEE   payment "}  # same request, different capitals and spaces
+    [second] = tool_turn(client, fake, "please call me", ("request_callback", again), consent=False)
+
+    assert first["status"] == "created" and first["ref"] == "C-1001"
+    assert second["status"] == "already_registered" and second["ref"] == "C-1001"
+    assert "Your callback request is already registered, reference C-1001" in second["message"]
+    assert len(db.list_rows("callbacks")) == 1
+    assert len(db.list_rows("outbox")) == 1
+
+
+def test_same_moment_callback_makes_one_20_times(client, fake):
+    def prepare(name):
+        assert client.post("/consent", json={"session_id": sid(name), "agree": True}).status_code == 200
+
+    message = f"Please call me back. {CALLBACK['name']}, {CALLBACK['mobile']}. {CALLBACK['reason']}"
+    race(client, fake, prepare, "request_callback", CALLBACK, message, "callbacks", TICKET_OK)
+
+
+def test_failure_while_saving_a_callback_leaves_nothing_and_can_be_retried(client, fake, monkeypatch):
+    monkeypatch.setattr(db, "add_outbox", _broken_outbox)
+    [failed] = tool_turn(client, fake, "please call me", ("request_callback", CALLBACK))
+
+    assert "error" in failed and "try again" in json.dumps(failed).lower()
+    assert db.list_rows("callbacks") == []
+    assert db.list_rows("outbox") == []
+
+    monkeypatch.undo()
+    [retried] = tool_turn(client, fake, "please call me", ("request_callback", CALLBACK), consent=False)
+    assert retried["status"] == "created"
+    assert len(db.list_rows("callbacks")) == 1
+    assert len(db.list_rows("outbox")) == 1
+
+
+def test_a_different_callback_from_the_same_chat_is_a_new_one(client, fake):
+    [first] = tool_turn(client, fake, "please call me", ("request_callback", CALLBACK))
+    other_number = {**CALLBACK, "mobile": "9123456780"}
+    [second] = tool_turn(client, fake, "call this number", ("request_callback", other_number), consent=False)
+    other_reason = {**CALLBACK, "reason": "Transport route for next year"}
+    [third] = tool_turn(client, fake, "another question", ("request_callback", other_reason), consent=False)
+
+    assert first["status"] == second["status"] == third["status"] == "created"
+    assert len({first["ref"], second["ref"], third["ref"]}) == 3
+    assert len(db.list_rows("callbacks")) == 3
+
+
 # ---------- Nothing half saved ----------
 
 def _broken_outbox(*args, **kwargs):
@@ -232,6 +282,11 @@ def test_failure_after_saving_a_ticket_leaves_nothing(client, fake, monkeypatch)
      "status TEXT NOT NULL DEFAULT 'Received', consent_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
      "reminded_at TEXT, escalated_at TEXT)",
      "session_key"),
+    ("callbacks",
+     "CREATE TABLE callbacks (id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, campus TEXT NOT NULL, "
+     "name TEXT NOT NULL, mobile TEXT NOT NULL, reason TEXT DEFAULT '', assigned_to TEXT NOT NULL, "
+     "status TEXT NOT NULL DEFAULT 'New', consent_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+     "session_key"),
 ])
 def test_old_database_gets_the_new_columns_and_keeps_its_rows(tmp_path, table, create, column):
     import sqlite3
@@ -240,6 +295,9 @@ def test_old_database_gets_the_new_columns_and_keeps_its_rows(tmp_path, table, c
         conn.execute(create)
         if table == "chat_sessions":
             conn.execute("INSERT INTO chat_sessions (id, history, last_seen) VALUES ('old-session-0123456789', '[]', 0)")
+        elif table == "callbacks":
+            conn.execute("INSERT INTO callbacks (ref, campus, name, mobile, assigned_to, created_at, updated_at) "
+                         "VALUES ('C-1001', 'pilot-campus', 'Sample Parent', '9876543210', 'Front office', 'x', 'x')")
         else:
             conn.execute("INSERT INTO tickets (ref, campus, category, description, parent_name, mobile, first_contact, "
                          "backup_contact, created_at, updated_at) VALUES ('T-1001', 'pilot-campus', 'Transport', "
