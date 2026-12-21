@@ -1,0 +1,96 @@
+# Verified backlog (21 Dec 2026)
+
+Every item from `docs/progress.md`, plus the features claimed in older notes, checked against the code and tests in this
+repo at commit `64d8b11`. Nothing is marked DONE only because a document says so.
+
+**Status meanings**
+- **DONE**: the code exists and at least one test covers it (test file named).
+- **PARTIAL**: the code exists but is untested or incomplete (what is missing is said).
+- **NOT STARTED**: no code found.
+- **UNVERIFIABLE**: can only be confirmed with a live AI call, real email or a real server.
+
+**Buckets** (for anything not DONE)
+- **A**: needs the school (real content, privacy notice, pilot campus, staff testers, admin contact).
+- **B**: needs money or accounts (paid AI tier, SMTP email, server, domain/HTTPS).
+- **C**: can be built now with dummy data.
+- **D**: testing that needs AI calls (free tier, about 40 enquiries a day).
+
+Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, ERP data, vendor group, surveys.
+
+## Backlog
+
+| # | Item | Status | Evidence | Bucket |
+|---|---|---|---|---|
+| 1 | Chat loop with tool calls (max 4 rounds) | DONE | `backend/app/chat_service.py`; `test_chat.py` (unknown_tool..., endless_tool_calls...) | - |
+| 2 | Swappable AI provider layer; only `llm/` imports SDKs | DONE | `backend/app/llm/base.py`, `factory.py`; `test_chat.py` (only_llm_folder_imports_provider_sdks) | - |
+| 3 | FakeLLM for tests | DONE | `llm/fake_provider.py`; used by every test (`tests/conftest.py`) | - |
+| 4 | Gemini provider: message conversion, retry with backoff, quota message | PARTIAL | `llm/gemini_provider.py`; only conversion is tested (`test_chat.py` gemini_message_conversion...). Retry/backoff and the "daily quota used up" message have no test | C |
+| 5 | Anthropic Claude provider | NOT STARTED | `llm/anthropic_provider.py` is a stub that raises `NotImplementedError` | B |
+| 6 | Friendly reply when the AI fails | DONE | `test_chat.py` (provider_failure..., provider_exception..., failed_turn_is_not_remembered) | - |
+| 7 | Contact details copied exactly (email repair, made-up contact check) | DONE | `chat_service.py`; `test_chat.py` (garbled_email..., made_up_contact_...) | - |
+| 8 | Answers only from approved content (40-question live test) | UNVERIFIABLE | Last full runs 22 Oct: 40/40 (`docs/test-runs/consistency-temp02-*.json`, `compare-gemini-3.5-flash-lite.json`). Needs live AI to re-confirm | D |
+| 9 | Automatic answer checks (`grade_answers.py`, `test-checks.json`) | DONE | `test_generate_checks.py` (checks_agree_with_real_answers_judged_by_hand) | - |
+| 10 | 40-question runner scripts (`run_test_questions.py`, `compare_models.py`, `consistency_report.py`, `show_results.py`) | UNVERIFIABLE | Scripts exist; no pytest covers them; they only make sense with live AI | D |
+| 11 | Chat window: one script tag, opening flow, campus and group choice, dark theme, phone width | DONE | `widget/chat.js`, `chat.css`; `test_widget_browser.py` | - |
+| 12 | Demo label in the chat window and staff page | DONE | `test_widget_browser.py` (`.sc-demo` and `#demo` visible), `test_staff.py`, `test_chat.py` | - |
+| 13 | Embed on another website, CORS allow/block | DONE | `docs/embed-test.html`; `test_embed_browser.py` | - |
+| 14 | Clickable links, emails and phone numbers in bot replies | NOT STARTED | `widget/chat.js` creates no links (no `href`/`mailto:`/`tel:` for replies) | C |
+| 15 | Browser support beyond Chrome/Chromium (Firefox, Safari engine, real phone) | NOT STARTED | Only Chromium/Chrome are used in the browser tests | C |
+| 16 | Enquiry capture with validated fields and backend-enforced confirmation | DONE | `enquiry_tools.py`, `validation.py`; `test_enquiries.py` | - |
+| 17 | Refuse details the person never typed | DONE | `validation.made_up`; `test_made_up_details.py` | - |
+| 18 | Duplicate enquiry detection (same mobile, same campus: note added) | DONE | `test_enquiries.py` (duplicate_mobile_adds_a_note...) | - |
+| 19 | Route enquiry to the campus counsellor, outbox notification | DONE | `routing.py`, `notify.py`; `test_enquiries.py` (counsellor_email_can_be_overridden...), `test_email.py` | - |
+| 20 | Visit / counselling request and callback request | DONE | `visit_preference` in `enquiry_tools.py`, `request_callback` in `ticket_tools.py`; `test_made_up_details.py`, `test_tickets.py` (callback_request) | - |
+| 21 | Concern tickets with category routing from `routing.json` | DONE | `ticket_tools.py`; `test_tickets.py` (ticket_is_routed_by_category, routing_file_matches_escalation_md) | - |
+| 22 | Safety, health, bullying go straight to people (urgent) | DONE | `test_tickets.py` (safety_ticket_is_urgent_and_alerts_people_at_once), `test_email.py` (urgent_safety_emails_are_sent_first) | - |
+| 23 | Ticket status lookup that leaks nothing, lockout after 5 failures | DONE | `test_tickets.py`, `test_persistence.py` (failed_lookups_survive_a_restart) | - |
+| 24 | Enquiry reminders and ticket escalation on working days | DONE | `jobs.py`, `workdays.py`; `test_enquiries.py`, `test_tickets.py`, `test_workdays.py` | - |
+| 25 | Working days and holidays file (`config/working_days.json`) | DONE | `test_workdays.py` | - |
+| 26 | Parent told when a ticket status changes | NOT STARTED | No code; needs SMS/WhatsApp (out of scope) | B |
+| 27 | Staff page: login, lists, status changes, CSV export, reminders button | DONE | `staff.py`, `staff_pages/`; `test_staff.py`, `test_widget_browser.py` | - |
+| 28 | Staff logins and rate limits survive a restart | NOT STARTED | Kept in memory (`staff.py:43` `_tokens` dict) | C |
+| 29 | Per-person staff accounts and record of who changed what | NOT STARTED | One shared `ADMIN_PASSWORD`; `audit_log` only records deletions and purges | C |
+| 30 | Consent step before collecting details | DONE | `test_hardening.py` (nothing_is_saved_without_consent...), `test_widget_browser.py` (consent_card) | - |
+| 31 | Rate limits, input limits, phone masking in logs, CORS, prompt-injection guards | DONE | `test_hardening.py`, `test_security.py` | - |
+| 32 | Chat sessions, consent and pending enquiries stored in SQLite | DONE | `test_persistence.py` | - |
+| 33 | Email outbox in test mode (redirect, never example.com, retries, resend, urgent first) | DONE | `notify.py` (TEST_MODE defaults to true, line 39); `test_email.py` with a fake SMTP server | - |
+| 34 | `send_test_email.py` with plain-English errors | DONE | `test_send_test_email.py` (fake SMTP server only) | - |
+| 35 | Real email delivery through an SMTP provider | UNVERIFIABLE | SMTP_HOST/USER/PASSWORD/FROM empty in `.env`; never sent to a real server | B |
+| 36 | Content checker `check_kb.py` (files, headings, routing, holidays, leftover dummy data) | DONE | `test_check_kb.py` | - |
+| 37 | `check_kb.py --live` passes (real content in kb/) | NOT STARTED | Today: 18 dummy items to fix; every kb/ file says DUMMY | A |
+| 38 | Document ingestion `ingest_docs.py` (PDF, Word, Excel, text, Windows OCR) | DONE | `test_ingest.py`, `test_ingest_rehearsal.py` | - |
+| 39 | `approve_kb.py` (incl. `--partial` to copy only ready files) | DONE | `test_ingest.py` (partial_approve_copies_only_ready_files, approve_refuses_while_marks_remain) | - |
+| 40 | Ingest rehearsal with six harder documents | DONE | `ingest_rehearsal.py`; `test_ingest_rehearsal.py` | - |
+| 41 | Process the 3 files in `incoming/` | NOT STARTED | `calendar-2027-28.docx`, `fee-circular-2027.pdf`, `notice-board-photo.txt` not ingested; whether they are real school documents is not known | A |
+| 42 | `scripts/content_day.py` | NOT STARTED | File does not exist | C |
+| 43 | Test question generator `generate_checks.py` | DONE | `test_generate_checks.py` | - |
+| 44 | `test-checks.json` updated with real facts | NOT STARTED | Checks match dummy content only | A |
+| 45 | Simulated conversations (`simulate_users.py`) | UNVERIFIABLE | Script has no pytest; 15 of 170 run, all passed (`docs/simulation-report.md`, 22 Oct) | D |
+| 46 | Security review fixes (headers, CSP, cookies, SQL injection, CSRF, API docs off when live) | DONE | `docs/security-review.md`; `test_security.py`, `test_security_browser.py` | - |
+| 47 | Login attack slowdown without global lockout, staff banner | DONE | `test_security.py` (attack_from_many_addresses..., delay_is_capped, attack_banner...) | - |
+| 48 | Data retention purge and delete-a-person on request | DONE | `retention.py`, `purge_old_records.py`; `test_retention.py`, `test_security_browser.py` | - |
+| 49 | Unanswered questions report | DONE | `unanswered.py`; `test_unanswered.py` | - |
+| 50 | Backup and restore | DONE | `backup_db.py`, `restore_db.py`; `test_backup.py`, `test_backup_restore.py` | - |
+| 51 | Pinned package versions | DONE | `requirements.lock.txt`; `test_lock.py` | - |
+| 52 | Proxy header trust (rate limit sees the real visitor behind Caddy) | DONE | `test_proxy_headers.py` | - |
+| 53 | Docker + Caddy package | PARTIAL | `Dockerfile`, `docker-compose.yml`, `deploy/Caddyfile`; `test_docker_setup.py` checks the config only. The image has never been built or run | C |
+| 54 | Deployed server with domain and HTTPS | NOT STARTED | Nothing deployed; CHATBOT_DOMAIN not set | B |
+| 55 | Nightly backup and purge scheduled | NOT STARTED | Only described in `docs/deploy.md`; needs a server | B |
+| 56 | Staff guide and runbook | DONE | `docs/staff-guide.md`, `docs/runbook.md` (documents; no test applies) | - |
+| 57 | Paid AI tier before real parent data | NOT STARTED | `.env` uses the Gemini free tier | B |
+| 58 | Real privacy notice wording | NOT STARTED | `kb/pilot-campus/privacy_notice.md` is dummy | A |
+| 59 | Pilot campus real content, staff testers, admin contact | NOT STARTED | All kb/ content is dummy | A |
+| 60 | Summer vacation end date confirmed | NOT STARTED | Assumed 31 May 2027 in `config/working_days.json` | A |
+| 61 | Separate holiday calendar per campus | NOT STARTED | One `config/working_days.json` for all campuses | C |
+| 62 | More than one server process (shared logins and limits) | NOT STARTED | Logins and limits are per process | C |
+| 63 | Partial-content mode (claimed in old notes) | NOT STARTED | No code or setting found | C |
+| 64 | `check_kb.py --partial` (claimed in old notes) | NOT STARTED | `check_kb.py` has only `--kb`, `--config`, `--live` (the `--partial` that exists is in `approve_kb.py`, item 39) | C |
+| 65 | Hand-off answers test, 25/25 (claimed) | NOT STARTED | No such test; only 2 hand-off cases in `generate_checks.py` (lines 210, 290) | D |
+| 66 | Duplicate-save test, 20/20 (claimed) | NOT STARTED | No test sends the same "yes" twice at once; `progress.md` says the later save wins | C |
+| 67 | Burst test (claimed) | NOT STARTED | No burst test; `test_hardening.py` has simple per-session and per-IP limit tests | C |
+
+## Suggested next 3 build steps from bucket C
+
+1. **Duplicate-save test (item 66):** send the same "yes" twice at the same moment and check only one enquiry is saved. It is small and protects data, and it may find a real bug, since `progress.md` says the later of two saves at once wins.
+2. **Clickable links, emails and phone numbers in replies (item 14):** a small change to `widget/chat.js` with a browser test. Parents can tap to call or email, which fits the motto of easier access to information.
+3. **Staff logins and rate limits stored in SQLite (item 28):** a restart then no longer logs staff out or resets the limits. Medium size, and it removes a known weakness before deployment.
