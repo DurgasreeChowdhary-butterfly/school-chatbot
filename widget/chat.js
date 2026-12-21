@@ -79,63 +79,83 @@
   // Bot text is built from DOM nodes with createElement and textContent only, never innerHTML, so nothing in a
   // reply can run as code. Only contacts published in kb/ (the "links" list from /config) become links:
   // tel: and mailto: for those phones and emails, and https links on the school's own website.
-  var PHONE = /\+?\d[\d \t()\-]{6,16}\d/g;                         // same pattern as backend/app/contacts.py
+  // findLinks() and linksIn() follow exactly the same rules as find() and links_in() in backend/app/contacts.py.
+  // Both are checked against the same examples in tests/data/link_cases.json; change both files together.
+  var WEB = /\bhttps?:\/\/[^ \t\n\r\f\v<>"']+/g;                    // http is found only so it stays plain text
   var EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g;
-  var WEB = /\bhttps?:\/\/[^\s<>"']+/g;                             // http is found only so it stays plain text
+  var PHONE = /\+?[0-9][0-9 \t()\-]{6,16}[0-9]/g;                  // digits with spaces, dashes or brackets
+  var TRAILING = /[.,;:!?)\]}'"]+$/;                                // "...fees." -> "...fees"
   function phoneDigits(s) {
-    var d = s.replace(/\D/g, "");
+    var d = s.replace(/[^0-9]/g, "");
     if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
     else if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
     return d.length === 10 ? d : null;
   }
-  function allowedLinks() {
-    var l = config.links || {}, c = (l.campuses || {})[state.campus] || {};
-    return { phones: c.phones || [], emails: c.emails || [], site: (l.website || "").replace(/^www\./, "") };
+  // A phone number must stand on its own: not part of a reference like E-1001, a date, a decimal or a longer number.
+  function standsAlone(text, start, end) {
+    var before = text.charAt(start - 1), after = text.charAt(end), after2 = text.charAt(end + 1);
+    if (before && /[A-Za-z0-9_\-\/.]/.test(before)) return false;
+    if (after && /[A-Za-z0-9_]/.test(after)) return false;
+    return !((after === "." || after === ",") && /[0-9]/.test(after2));
   }
-  // The link for one piece of text, or null if it must stay plain text.
+  // Everything that looks like a web address, email or phone number, in order, without overlaps.
+  // Web addresses are taken first, so an email or number inside one is not found separately.
+  function findLinks(text) {
+    var found = [];
+    [["web", WEB], ["email", EMAIL], ["phone", PHONE]].forEach(function (pair) {
+      var m, re = new RegExp(pair[1].source, "g");
+      while ((m = re.exec(text))) {
+        var start = m.index, word = pair[0] === "web" ? m[0].replace(TRAILING, "") : m[0], end = start + word.length;
+        if (pair[0] === "phone" && !standsAlone(text, start, end)) continue;
+        var taken = found.some(function (f) { return start < f.end && end > f.start; });
+        if (!taken) found.push({ kind: pair[0], start: start, end: end, text: word });
+      }
+    });
+    return found.sort(function (a, b) { return a.start - b.start; });
+  }
+  // The link for one found piece of text, or null if it must stay plain text.
+  // ok = { phones: [10 digits], emails: [lowercase], website: host }
   function linkFor(kind, text, ok) {
     if (kind === "phone") {
       var d = phoneDigits(text);
-      return d && ok.phones.indexOf(d) >= 0 ? { href: "tel:+91" + d } : null;
+      return d && (ok.phones || []).indexOf(d) >= 0 ? { kind: "phone", href: "tel:+91" + d } : null;
     }
     if (kind === "email") {
       var e = text.toLowerCase();
-      return ok.emails.indexOf(e) >= 0 ? { href: "mailto:" + e } : null;
+      return (ok.emails || []).indexOf(e) >= 0 ? { kind: "email", href: "mailto:" + e } : null;
     }
-    var u;
-    try { u = new URL(text); } catch (err) { return null; }
-    var host = u.hostname.toLowerCase();
-    var onSite = ok.site && (host === ok.site || host.slice(-ok.site.length - 1) === "." + ok.site);
-    if (u.protocol !== "https:" || u.username || u.password || u.port || !onSite) return null;
-    return { href: u.href, newTab: true };
+    var site = (ok.website || "").toLowerCase().replace(/^www\./, "");
+    if (text.slice(0, 8) !== "https://") return null;
+    var host = text.slice(8).split(/[\/?#]/)[0].toLowerCase();
+    // No user name or port ("@" or ":" in the host part), and only the school's site or its sub-domains.
+    var onSite = site && host.indexOf("@") < 0 && host.indexOf(":") < 0 &&
+      (host === site || host.slice(-site.length - 1) === "." + site);
+    return onSite ? { kind: "web", href: text } : null;   // the text as written: it has passed every check
+  }
+  // The links shown for `text`: [{kind, href, start, end, text}], in order.
+  function linksIn(text, ok) {
+    var out = [];
+    findLinks(text).forEach(function (f) {
+      var link = linkFor(f.kind, f.text, ok);
+      if (link) { link.start = f.start; link.end = f.end; link.text = f.text; out.push(link); }
+    });
+    return out;
+  }
+  function allowedLinks() {
+    var l = config.links || {}, c = (l.campuses || {})[state.campus] || {};
+    return { phones: c.phones || [], emails: c.emails || [], website: l.website || "" };
   }
   // Add `text` to `parent`, with allowed contacts as links and everything else as plain text nodes.
   function addLinked(parent, text) {
-    var ok = allowedLinks(), found = [];
-    [["web", WEB], ["email", EMAIL], ["phone", PHONE]].forEach(function (pair) {   // web addresses first
-      var m, re = new RegExp(pair[1].source, "g");
-      while ((m = re.exec(text))) {
-        var start = m.index, word = m[0];
-        if (pair[0] === "web") word = word.replace(/[.,;:!?)\]}'"]+$/, "");   // "...fees." -> "...fees"
-        var end = start + word.length;
-        // A phone number must stand on its own: not part of a reference like E-1001, a date or a longer number.
-        if (pair[0] === "phone" && (/[\w\-\/.]/.test(text.charAt(start - 1)) || /\w/.test(text.charAt(end)))) continue;
-        var taken = found.some(function (f) { return start < f.end && end > f.start; });
-        if (!taken) found.push({ start: start, end: end, kind: pair[0], text: word });
-      }
-    });
-    found.sort(function (a, b) { return a.start - b.start; });
     var at = 0;
-    found.forEach(function (f) {
-      var link = linkFor(f.kind, f.text, ok);
-      if (!link) return;                       // not published in kb/: stays in the plain text around it
-      if (f.start > at) parent.appendChild(document.createTextNode(text.slice(at, f.start)));
+    linksIn(text, allowedLinks()).forEach(function (link) {
+      if (link.start > at) parent.appendChild(document.createTextNode(text.slice(at, link.start)));
       var a = document.createElement("a");
       a.href = link.href;
-      a.textContent = f.text;
-      if (link.newTab) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      a.textContent = link.text;
+      if (link.kind === "web") { a.target = "_blank"; a.rel = "noopener noreferrer"; }
       parent.appendChild(a);
-      at = f.end;
+      at = link.end;
     });
     if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
   }
@@ -370,5 +390,6 @@
       if (script.getAttribute("data-open") === "true") open();
     });
 
-  window.SchoolChat = { open: open, actions: actions, send: send };
+  // linksIn is exposed (it only reads its arguments) so tests can check it against tests/data/link_cases.json.
+  window.SchoolChat = { open: open, actions: actions, send: send, linksIn: linksIn };
 })();

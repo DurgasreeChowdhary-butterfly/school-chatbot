@@ -64,9 +64,14 @@
 .sc-msg { max-width: 86%; padding: 9px 12px; border-radius: 14px; overflow-wrap: anywhere; }
 .sc-msg p { margin: 0 0 6px; } .sc-msg p:last-child { margin: 0; }
 .sc-msg ul, .sc-msg ol { margin: 4px 0; padding-left: 20px; }
-/* Phone, email and school-website links: underlined, and tall enough to tap on a phone (at least 24px). */
+/* Phone, email and school-website links: underlined, and tall enough to tap. */
 .sc-msg a { color: var(--sc-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
   display: inline-block; padding: 3px 0; max-width: 100%; overflow-wrap: anywhere; vertical-align: baseline; }
+/* On phones and touch screens the tap area is at least 44px high. The negative margin gives the extra padding
+   back, so the line spacing of the text stays the same. */
+@media (max-width: 600px), (pointer: coarse) {
+  .sc-msg a { padding: 11px 2px; margin: -11px -2px; }
+}
 .sc-bot { align-self: flex-start; background: var(--sc-bg); border: 1px solid var(--sc-line); border-top-left-radius: 4px; }
 .sc-you { align-self: flex-end; background: var(--sc-user-bg); color: var(--sc-user-fg); border-top-right-radius: 4px; white-space: pre-wrap; }
 .sc-error { border-left: 4px solid var(--sc-bad); }

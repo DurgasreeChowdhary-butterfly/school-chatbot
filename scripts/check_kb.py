@@ -7,7 +7,8 @@ Usage:
 
 It checks that every required file exists with the expected headings, that routing.json and
 config/working_days.json agree with escalation.md and calendar.md, and, when DEMO_MODE=false, that no file
-still contains the word DUMMY, an example.com address or a "+91 00000" phone number.
+still contains the word DUMMY, an example.com address or a "+91 00000" phone number, and that school.json has the
+school's real https website (links in bot replies are only clickable on that site).
 Prints a checklist. Exit code 0 = ready, 1 = something to fix."""
 import argparse
 import json
@@ -16,6 +17,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -50,6 +52,9 @@ REQUIRED_LINES = {
 ROUTING_KEYS = ["classes", "counsellor", "front_office", "roles", "categories", "deadlines_in_working_days"]
 DEADLINES = ["enquiry_reminder", "enquiry_escalation", "ticket_acknowledge", "ticket_escalation"]
 
+# Website hosts that are placeholders, never a real school site (example.com is used in the dummy content).
+PLACEHOLDER_HOST = re.compile(r"(^|\.)(example\.(com|org|net)|example|test|invalid|localhost)$", re.IGNORECASE)
+
 DEMO_PATTERNS = {
     "the word DUMMY": re.compile(r"\bdummy\b", re.IGNORECASE),
     "an example.com address": re.compile(r"[\w.+-]+@([\w-]+\.)*example\.com\b", re.IGNORECASE),
@@ -76,6 +81,7 @@ def check_all(kb: Path, config_dir: Path, demo_mode: bool) -> list[Check]:
         campuses = [c["id"] for c in school["campuses"]]
         add(bool(school.get("school_name")) and bool(campuses), "school.json: school name and campuses",
             f"{school.get('school_name', '?')}, {len(campuses)} campus(es)")
+        results.append(_check_website(school, demo_mode))
     except FileNotFoundError:
         add(False, "school.json", "file missing")
     except (ValueError, KeyError, TypeError) as e:
@@ -116,6 +122,23 @@ def check_all(kb: Path, config_dir: Path, demo_mode: bool) -> list[Check]:
     else:
         add(True, "Demo content", "no DUMMY, example.com or +91 00000 found")
     return results
+
+
+def _check_website(school: dict, demo_mode: bool) -> Check:
+    """Links in bot replies are only clickable on this site, so it must be the school's real https address."""
+    item = "school.json: website"
+    url = urlsplit(str(school.get("website") or "").strip())
+    host = (url.hostname or "").lower()
+    if url.scheme != "https" or not host:
+        problem = ('missing or not an https address (write it like "https://www.your-school.in"); '
+                   "links to the website will not be clickable")
+    elif PLACEHOLDER_HOST.search(host):
+        problem = f"{host} is a placeholder, not the school's website"
+    else:
+        return Check(True, item, host)
+    if demo_mode:
+        return Check(True, item, f"{problem} (allowed while DEMO_MODE=true)")
+    return Check(False, item, problem)
 
 
 def _check_routing(folder: Path, campus: str) -> list[Check]:

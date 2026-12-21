@@ -9,3 +9,5 @@ incoming/
 drafts/
 .pytest_cache/
 *.pyc
+# Test examples are not the database folder above
+!tests/data/

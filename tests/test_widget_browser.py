@@ -232,8 +232,6 @@ def test_kb_phone_numbers_in_any_format_become_tel_links(server, browser, shots)
     assert [a["href"] for a in found] == ["tel:+910000000001", "tel:+910000000002",
                                           "tel:+910000000001", "tel:+910000000002"], found
     assert [a["text"] for a in found] == ["+91 00000 00001", "00000 00002", "0000000001", "+91-00000-00002"]
-    box = msg.locator("a").first.bounding_box()
-    assert box["height"] >= 24, f"link is too small to tap on a phone ({box['height']}px high)"
     assert no_horizontal_scroll(page)
     page.screenshot(path=shots / "links-phone.png")
     page.close()
@@ -306,4 +304,31 @@ def test_lists_bold_and_line_breaks_still_work(server, browser):
     assert msg.locator("ul > li").count() == 2
     assert msg.locator("p").count() == 2
     assert msg.locator("li a[href='tel:+910000000001']").count() == 1  # links work inside lists too
+    page.close()
+
+
+def test_widget_finds_exactly_the_same_links_as_the_backend(server, browser):
+    """Every example in tests/data/link_cases.json through the chat window's own code (tests/test_link_cases.py
+    checks backend/app/contacts.py against the same examples)."""
+    import json
+    data = json.loads((ROOT / "tests" / "data" / "link_cases.json").read_text(encoding="utf-8"))
+    page = browser.new_page()
+    page.goto(server + "/demo")
+    page.wait_for_function("window.SchoolChat && window.SchoolChat.linksIn")
+    results = page.evaluate("([cases, ok]) => cases.map(c => SchoolChat.linksIn(c.text, ok)"
+                            ".map(l => ({kind: l.kind, href: l.href})))", [data["cases"], data["allowed"]])
+    wrong = [(c["text"], got, c["links"]) for c, got in zip(data["cases"], results) if got != c["links"]]
+    assert wrong == [], wrong
+    page.close()
+
+
+def test_reply_links_are_easy_to_tap_on_a_phone_without_changing_line_spacing(server, browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    walk_opening_flow(page, server)
+    msg = show_reply(page, "Plain line without a link.\nCall +91 00000 00001 today.\nAnother plain line.")
+    box = msg.locator("a").bounding_box()
+    assert box["height"] >= 44, f"link is {box['height']}px high; 44px is the minimum to tap easily"
+    heights = msg.locator("p").evaluate_all("ps => ps.map(p => p.getBoundingClientRect().height)")
+    assert max(heights) - min(heights) <= 2, f"the line with a link changed the spacing: {heights}"
+    assert no_horizontal_scroll(page)
     page.close()

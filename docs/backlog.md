@@ -34,7 +34,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 11 | Chat window: one script tag, opening flow, campus and group choice, dark theme, phone width | DONE | `widget/chat.js`, `chat.css`; `test_widget_browser.py` | - |
 | 12 | Demo label in the chat window and staff page | DONE | `test_widget_browser.py` (`.sc-demo` and `#demo` visible), `test_staff.py`, `test_chat.py` | - |
 | 13 | Embed on another website, CORS allow/block | DONE | `docs/embed-test.html`; `test_embed_browser.py` | - |
-| 14 | Clickable links, emails and phone numbers in bot replies | DONE | Only kb/-published phones and emails, and https links on the school website (kb/school.json); `backend/app/contacts.py`, `widget/chat.js` (DOM nodes, no innerHTML); `test_widget_browser.py` (8 link and XSS tests), `test_allowed_contacts.py` | - |
+| 14 | Clickable links, emails and phone numbers in bot replies | DONE | Only kb/-published phones and emails, and https links on the school website (kb/school.json); `backend/app/contacts.py`, `widget/chat.js` (DOM nodes, no innerHTML); `test_widget_browser.py` (8 link and XSS tests), `test_allowed_contacts.py`; one set of 53 examples in `tests/data/link_cases.json` checked in Python (`test_link_cases.py`) and JS; links at least 44px tall on phones | - |
 | 15 | Browser support beyond Chrome/Chromium (Firefox, Safari engine, real phone) | NOT STARTED | Only Chromium/Chrome are used in the browser tests | C |
 | 16 | Enquiry capture with validated fields and backend-enforced confirmation | DONE | `enquiry_tools.py`, `validation.py`; `test_enquiries.py` | - |
 | 17 | Refuse details the person never typed | DONE | `validation.made_up`; `test_made_up_details.py` | - |
@@ -57,7 +57,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 34 | `send_test_email.py` with plain-English errors | DONE | `test_send_test_email.py` (fake SMTP server only) | - |
 | 35 | Real email delivery through an SMTP provider | UNVERIFIABLE | SMTP_HOST/USER/PASSWORD/FROM empty in `.env`; never sent to a real server | B |
 | 36 | Content checker `check_kb.py` (files, headings, routing, holidays, leftover dummy data) | DONE | `test_check_kb.py` | - |
-| 37 | `check_kb.py --live` passes (real content in kb/) | NOT STARTED | Today: 18 dummy items to fix; every kb/ file says DUMMY | A |
+| 37 | `check_kb.py --live` passes (real content in kb/) | NOT STARTED | Today: 19 things to fix: 18 files with dummy content, plus the placeholder website in `kb/school.json` (checked since 21 Dec 2026) | A |
 | 38 | Document ingestion `ingest_docs.py` (PDF, Word, Excel, text, Windows OCR) | DONE | `test_ingest.py`, `test_ingest_rehearsal.py` | - |
 | 39 | `approve_kb.py` (incl. `--partial` to copy only ready files) | DONE | `test_ingest.py` (partial_approve_copies_only_ready_files, approve_refuses_while_marks_remain) | - |
 | 40 | Ingest rehearsal with six harder documents | DONE | `ingest_rehearsal.py`; `test_ingest_rehearsal.py` | - |

@@ -30,6 +30,7 @@ def make_real_looking(folder):
         text = "\n".join(line for line in text.splitlines() if "DUMMY DATA" not in line)
         text = text.replace("DUMMY-0000", "AP-1234").replace("(DUMMY)", "")
         text = re.sub(r"@([\w-]+\.)*example\.com", "@school-pilot.in", text)
+        text = text.replace("https://www.example.com", "https://www.school-pilot.in")
         text = re.sub(r"\+91 00000 0000(\d)", r"+91 98765 4321\1", text)
         if path.suffix == ".json":
             data = json.loads(text)
@@ -90,3 +91,43 @@ def test_holidays_must_match_calendar_md(copy):
     calendar.write_text(calendar.read_text(encoding="utf-8").replace("Diwali 8 to 11", "Diwali 7 to 11"), encoding="utf-8")
     [problem] = problems(copy, demo_mode=True)
     assert "'Diwali' dates differ" in problem
+
+
+# ---------- The school website in school.json (links in bot replies are only clickable on this site) ----------
+
+def set_website(folder, value):
+    path = folder / "kb" / "school.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if value is None:
+        data.pop("website", None)
+    else:
+        data["website"] = value
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def website_problems(folder):
+    return [p for p in problems(folder, demo_mode=False) if p.startswith("school.json: website")]
+
+
+@pytest.mark.parametrize("website", [None, "", "http://www.school-pilot.in", "www.school-pilot.in",
+                                     "https://www.example.com", "https://example.org/", "https://localhost:8000",
+                                     "https://school.test", "https://demo-school.example", "https://x.invalid"])
+def test_missing_plain_http_or_placeholder_website_is_flagged_when_live(copy, website):
+    make_real_looking(copy)
+    set_website(copy, website)
+    assert len(website_problems(copy)) == 1, website
+
+
+def test_real_https_website_passes(copy):
+    make_real_looking(copy)
+    assert website_problems(copy) == []
+
+
+def test_dummy_website_is_allowed_in_demo_mode(copy):
+    assert [p for p in problems(copy, demo_mode=True) if "website" in p] == []
+
+
+def test_current_dummy_kb_has_19_things_to_fix_when_live():
+    found = problems(ROOT, demo_mode=False)
+    assert len(found) == 19, found
+    assert any(p.startswith("school.json: website") for p in found)

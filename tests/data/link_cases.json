@@ -1,0 +1,364 @@
+{
+  "_about": "One set of examples for finding phone numbers, emails and web links in bot replies. Checked against backend/app/contacts.py (tests/test_link_cases.py) and widget/chat.js (tests/test_widget_browser.py); both must give exactly the expected links. 'allowed' stands in for the contacts published in kb/.",
+  "allowed": {
+    "phones": [
+      "0000000001",
+      "0000000002",
+      "4023456789",
+      "9876543210"
+    ],
+    "emails": [
+      "accounts.campusa@example.com",
+      "admissions.campusa@example.com",
+      "principal.campusa@example.com"
+    ],
+    "website": "www.example.com"
+  },
+  "cases": [
+    {
+      "text": "+91 00000 00001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "+91-00000-00001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "+910000000001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "00000 00001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "0000000001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "+91 40 2345 6789",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+914023456789"
+        }
+      ]
+    },
+    {
+      "text": "040-2345 6789",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+914023456789"
+        }
+      ]
+    },
+    {
+      "text": "(040) 2345 6789",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+914023456789"
+        }
+      ]
+    },
+    {
+      "text": "9876543210",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+919876543210"
+        }
+      ]
+    },
+    {
+      "text": "98765 43210",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+919876543210"
+        }
+      ]
+    },
+    {
+      "text": "Call +91 98765 43210 or +91 00000 00002.",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+919876543210"
+        },
+        {
+          "kind": "phone",
+          "href": "tel:+910000000002"
+        }
+      ]
+    },
+    {
+      "text": "Phone: 0000000001, email accounts.campusa@example.com",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        },
+        {
+          "kind": "email",
+          "href": "mailto:accounts.campusa@example.com"
+        }
+      ]
+    },
+    {
+      "text": "tel:+910000000001",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "Call 91234 56789",
+      "links": []
+    },
+    {
+      "text": "+91 22 1234 5678",
+      "links": []
+    },
+    {
+      "text": "Rs 45,000",
+      "links": []
+    },
+    {
+      "text": "Fees are Rs 1,20,000 a year",
+      "links": []
+    },
+    {
+      "text": "2027-28",
+      "links": []
+    },
+    {
+      "text": "E-1001",
+      "links": []
+    },
+    {
+      "text": "T-1002",
+      "links": []
+    },
+    {
+      "text": "C-1001",
+      "links": []
+    },
+    {
+      "text": "15/06/2027",
+      "links": []
+    },
+    {
+      "text": "8:30 to 16:30",
+      "links": []
+    },
+    {
+      "text": "Ref E-0000000001",
+      "links": []
+    },
+    {
+      "text": "ID 00000000012345",
+      "links": []
+    },
+    {
+      "text": "abc0000000001",
+      "links": []
+    },
+    {
+      "text": "0000000001abc",
+      "links": []
+    },
+    {
+      "text": "0000000001.5",
+      "links": []
+    },
+    {
+      "text": "Email admissions.campusa@example.com.",
+      "links": [
+        {
+          "kind": "email",
+          "href": "mailto:admissions.campusa@example.com"
+        }
+      ]
+    },
+    {
+      "text": "ACCOUNTS.campusa@EXAMPLE.com",
+      "links": [
+        {
+          "kind": "email",
+          "href": "mailto:accounts.campusa@example.com"
+        }
+      ]
+    },
+    {
+      "text": "mailto:admissions.campusa@example.com",
+      "links": [
+        {
+          "kind": "email",
+          "href": "mailto:admissions.campusa@example.com"
+        }
+      ]
+    },
+    {
+      "text": "someone@gmail.com",
+      "links": []
+    },
+    {
+      "text": "principal.campusa@example.com.evil.org",
+      "links": []
+    },
+    {
+      "text": "See https://www.example.com/admissions/fees.",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://www.example.com/admissions/fees"
+        }
+      ]
+    },
+    {
+      "text": "(https://www.example.com/fees)",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://www.example.com/fees"
+        }
+      ]
+    },
+    {
+      "text": "https://example.com/x",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://example.com/x"
+        }
+      ]
+    },
+    {
+      "text": "https://admissions.example.com/",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://admissions.example.com/"
+        }
+      ]
+    },
+    {
+      "text": "https://www.example.com/call/0000000001",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://www.example.com/call/0000000001"
+        }
+      ]
+    },
+    {
+      "text": "Visit https://www.example.com",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://www.example.com"
+        }
+      ]
+    },
+    {
+      "text": "https://WWW.EXAMPLE.COM/Fees",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://WWW.EXAMPLE.COM/Fees"
+        }
+      ]
+    },
+    {
+      "text": "https://www.example.com:443/fees",
+      "links": []
+    },
+    {
+      "text": "Call 0000000001.",
+      "links": [
+        {
+          "kind": "phone",
+          "href": "tel:+910000000001"
+        }
+      ]
+    },
+    {
+      "text": "http://www.example.com/fees",
+      "links": []
+    },
+    {
+      "text": "https://evil.example.org/x",
+      "links": []
+    },
+    {
+      "text": "https://www.example.com.evil.org/",
+      "links": []
+    },
+    {
+      "text": "https://notexample.com/",
+      "links": []
+    },
+    {
+      "text": "https://user@www.example.com/",
+      "links": []
+    },
+    {
+      "text": "https://www.example.com:8443/",
+      "links": []
+    },
+    {
+      "text": "<img src=x onerror=alert(1)>",
+      "links": []
+    },
+    {
+      "text": "<script>alert(1)</script>",
+      "links": []
+    },
+    {
+      "text": "javascript:alert(1)",
+      "links": []
+    },
+    {
+      "text": "<a href=\"javascript:alert(1)\">tap</a>",
+      "links": []
+    },
+    {
+      "text": "<a href=\"https://www.example.com/\">x</a>",
+      "links": [
+        {
+          "kind": "web",
+          "href": "https://www.example.com/"
+        }
+      ]
+    }
+  ]
+}
