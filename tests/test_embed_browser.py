@@ -1,6 +1,6 @@
 """Real-site embed test: docs/embed-test.html is served from a different origin than the chatbot and loads the
 chat window with one script tag, in headless Chrome (Chromium if Chrome is not installed).
-One website origin is in ALLOWED_ORIGINS, a second one is not. Uses the FakeLLM; saves screenshots."""
+One website origin is in ALLOWED_ORIGINS, a second one is not. Uses the FakeLLM; saves screenshots (see the shots fixture in conftest.py)."""
 import http.server
 import os
 import subprocess
@@ -17,7 +17,6 @@ playwright = pytest.importorskip("playwright.sync_api")
 from tests.test_widget_browser import free_port  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-SHOTS = ROOT / "docs" / "screenshots"
 PAGE = (ROOT / "docs" / "embed-test.html").read_text(encoding="utf-8")
 
 
@@ -84,8 +83,7 @@ def open_page(chrome, url, width=1280, height=800):
     return page, errors
 
 
-def test_chat_works_on_an_allowed_website(sites, chrome):
-    SHOTS.mkdir(parents=True, exist_ok=True)
+def test_chat_works_on_an_allowed_website(sites, chrome, shots):
     page, errors = open_page(chrome, sites["allowed"])
     # The widget really comes from another origin, with one script tag.
     assert page.evaluate("[...document.scripts].filter(s => s.src).map(s => new URL(s.src).origin)") == [sites["api"]]
@@ -102,7 +100,7 @@ def test_chat_works_on_an_allowed_website(sites, chrome):
     assert page.locator(".sc-demo").is_visible()           # Demo label shown (DEMO_MODE=true)
     # The school site's own styles (uppercase Georgia buttons and inputs) must not leak into the chat window.
     assert page.evaluate("getComputedStyle(document.querySelector('.sc-form input')).textTransform") == "none"
-    page.screenshot(path=str(SHOTS / "7-embed-allowed-site.png"))
+    page.screenshot(path=str(shots / "7-embed-allowed-site.png"))
     assert errors == []
 
     # Phone size: no sideways scrolling on the school site with the chat open.
@@ -112,7 +110,7 @@ def test_chat_works_on_an_allowed_website(sites, chrome):
     assert phone.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_chat_is_blocked_on_a_website_not_in_allowed_origins(sites, chrome):
+def test_chat_is_blocked_on_a_website_not_in_allowed_origins(sites, chrome, shots):
     page, errors = open_page(chrome, sites["blocked"])
     page.locator(".sc-launcher").click()
     page.locator(".sc-form input").fill("What are the school timings?")
@@ -121,7 +119,7 @@ def test_chat_is_blocked_on_a_website_not_in_allowed_origins(sites, chrome):
     assert "I'm having trouble right now" in page.locator(".sc-msg.sc-error").inner_text()
     assert page.get_by_text("This is a scripted test reply.").count() == 0
     assert any("CORS" in e for e in errors), errors
-    page.screenshot(path=str(SHOTS / "8-embed-blocked-site.png"))
+    page.screenshot(path=str(shots / "8-embed-blocked-site.png"))
 
 
 def test_server_answers_cors_only_for_the_allowed_origin(sites):

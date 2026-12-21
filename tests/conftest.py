@@ -1,6 +1,7 @@
 """Shared test setup. Tests always use the FakeLLM, never the live model."""
 import json
 import os
+from pathlib import Path
 
 # Set before the app is imported, so .env values (like the real provider) are not used.
 os.environ["LLM_PROVIDER"] = "fake"
@@ -26,6 +27,17 @@ def fresh_db(tmp_path):
     staff.reset_state()
     main.session_limiter.reset()
     main.ip_limiter.reset()
+
+
+@pytest.fixture(scope="session")
+def shots(tmp_path_factory):
+    """Where browser tests save screenshots: a temporary folder, so running tests never changes tracked files.
+    Set SAVE_SCREENSHOTS=1 to refresh the pictures in docs/screenshots/ on purpose."""
+    if os.getenv("SAVE_SCREENSHOTS") == "1":
+        folder = Path(__file__).resolve().parents[1] / "docs" / "screenshots"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+    return tmp_path_factory.mktemp("screenshots")
 
 
 @pytest.fixture

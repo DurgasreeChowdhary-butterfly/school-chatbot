@@ -1,5 +1,5 @@
 """Chat window test in a real (headless) browser. Starts its own server with the FakeLLM.
-Saves screenshots to docs/screenshots/. Skipped if Playwright is not installed."""
+Saves screenshots to a temporary folder (docs/screenshots/ with SAVE_SCREENSHOTS=1). Skipped if Playwright is not installed."""
 import os
 import socket
 import subprocess
@@ -13,7 +13,6 @@ import pytest
 playwright = pytest.importorskip("playwright.sync_api")
 
 ROOT = Path(__file__).resolve().parents[1]
-SHOTS = ROOT / "docs" / "screenshots"
 
 
 def free_port() -> int:
@@ -74,13 +73,12 @@ def walk_opening_flow(page, base_url):
     page.get_by_role("button", name="Fees").wait_for()
 
 
-def test_opening_flow_and_question(server, browser):
-    SHOTS.mkdir(parents=True, exist_ok=True)
+def test_opening_flow_and_question(server, browser, shots):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     walk_opening_flow(page, server)
     assert page.locator(".sc-demo").is_visible(), "Demo label should show while DEMO_MODE=true"
     assert page.get_by_role("button", name="Talk to a person").is_visible()
-    page.screenshot(path=SHOTS / "1-opening-flow-desktop.png")
+    page.screenshot(path=shots / "1-opening-flow-desktop.png")
 
     before = bot_messages(page).count()
     page.locator(".sc-form input").fill("What is the minimum age for Grade 1?")
@@ -89,7 +87,7 @@ def test_opening_flow_and_question(server, browser):
     page.wait_for_function(f"document.querySelectorAll('.sc-msg.sc-bot:not(.sc-typing)').length > {before}")
     assert "scripted test reply" in bot_messages(page).last.inner_text()
     page.get_by_role("button", name="Menu").wait_for()
-    page.screenshot(path=SHOTS / "2-question-and-reply-desktop.png")
+    page.screenshot(path=shots / "2-question-and-reply-desktop.png")
 
     # A page reload keeps the conversation (sessionStorage).
     count = bot_messages(page).count()
@@ -99,30 +97,30 @@ def test_opening_flow_and_question(server, browser):
     page.close()
 
 
-def test_phone_width_has_no_horizontal_scroll(server, browser):
+def test_phone_width_has_no_horizontal_scroll(server, browser, shots):
     page = browser.new_page(viewport={"width": 400, "height": 820}, is_mobile=True, has_touch=True)
     walk_opening_flow(page, server)
     assert no_horizontal_scroll(page)
     box = page.locator(".sc-panel").bounding_box()
     assert box["width"] <= 400
-    page.screenshot(path=SHOTS / "3-phone-400px.png")
+    page.screenshot(path=shots / "3-phone-400px.png")
     page.locator(".sc-close").click()
     assert page.locator(".sc-launcher").is_visible()
     assert no_horizontal_scroll(page)
     page.close()
 
 
-def test_dark_theme(server, browser):
+def test_dark_theme(server, browser, shots):
     context = browser.new_context(color_scheme="dark", viewport={"width": 1280, "height": 800})
     page = context.new_page()
     walk_opening_flow(page, server)
     bg = page.evaluate("getComputedStyle(document.querySelector('.sc-panel')).backgroundColor")
     assert bg == "rgb(23, 32, 51)"  # --sc-surface in the dark theme
-    page.screenshot(path=SHOTS / "4-dark-theme.png")
+    page.screenshot(path=shots / "4-dark-theme.png")
     context.close()
 
 
-def test_consent_card(server, browser):
+def test_consent_card(server, browser, shots):
     import json
     page = browser.new_page(viewport={"width": 400, "height": 820}, is_mobile=True)
     walk_opening_flow(page, server)
@@ -137,7 +135,7 @@ def test_consent_card(server, browser):
     page.get_by_role("button", name="Book a campus visit").click()
     page.get_by_role("heading", name="Privacy notice").wait_for()
     assert no_horizontal_scroll(page)
-    page.screenshot(path=SHOTS / "6-consent-card-phone.png")
+    page.screenshot(path=shots / "6-consent-card-phone.png")
 
     consent_calls = []
     page.on("request", lambda r: consent_calls.append(r.post_data) if r.url.endswith("/consent") else None)
@@ -149,7 +147,7 @@ def test_consent_card(server, browser):
     page.close()
 
 
-def test_staff_page_login_and_status_change(server, browser):
+def test_staff_page_login_and_status_change(server, browser, shots):
     from backend.app import db
     from backend.app.notify import notify
     from backend.app.routing import role
@@ -180,7 +178,7 @@ def test_staff_page_login_and_status_change(server, browser):
     page.get_by_text(f"{t['ref']}: In progress").wait_for()  # confirmation toast
     assert db.find_one("tickets", ref=t["ref"])["status"] == "In progress"
     assert no_horizontal_scroll(page)
-    page.screenshot(path=SHOTS / "5-staff-view.png", full_page=True)
+    page.screenshot(path=shots / "5-staff-view.png", full_page=True)
 
     phone = browser.new_page(viewport={"width": 400, "height": 820})
     phone.context.add_cookies(page.context.cookies())
