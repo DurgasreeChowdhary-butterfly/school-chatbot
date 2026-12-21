@@ -76,33 +76,100 @@
   var form = $(".sc-form"), input = $(".sc-form input"), sendBtn = $(".sc-form button");
 
   // ---------- Showing messages ----------
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  // Bot text is built from DOM nodes with createElement and textContent only, never innerHTML, so nothing in a
+  // reply can run as code. Only contacts published in kb/ (the "links" list from /config) become links:
+  // tel: and mailto: for those phones and emails, and https links on the school's own website.
+  var PHONE = /\+?\d[\d \t()\-]{6,16}\d/g;                         // same pattern as backend/app/contacts.py
+  var EMAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g;
+  var WEB = /\bhttps?:\/\/[^\s<>"']+/g;                             // http is found only so it stays plain text
+  function phoneDigits(s) {
+    var d = s.replace(/\D/g, "");
+    if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
+    else if (d.length === 11 && d.charAt(0) === "0") d = d.slice(1);
+    return d.length === 10 ? d : null;
+  }
+  function allowedLinks() {
+    var l = config.links || {}, c = (l.campuses || {})[state.campus] || {};
+    return { phones: c.phones || [], emails: c.emails || [], site: (l.website || "").replace(/^www\./, "") };
+  }
+  // The link for one piece of text, or null if it must stay plain text.
+  function linkFor(kind, text, ok) {
+    if (kind === "phone") {
+      var d = phoneDigits(text);
+      return d && ok.phones.indexOf(d) >= 0 ? { href: "tel:+91" + d } : null;
+    }
+    if (kind === "email") {
+      var e = text.toLowerCase();
+      return ok.emails.indexOf(e) >= 0 ? { href: "mailto:" + e } : null;
+    }
+    var u;
+    try { u = new URL(text); } catch (err) { return null; }
+    var host = u.hostname.toLowerCase();
+    var onSite = ok.site && (host === ok.site || host.slice(-ok.site.length - 1) === "." + ok.site);
+    if (u.protocol !== "https:" || u.username || u.password || u.port || !onSite) return null;
+    return { href: u.href, newTab: true };
+  }
+  // Add `text` to `parent`, with allowed contacts as links and everything else as plain text nodes.
+  function addLinked(parent, text) {
+    var ok = allowedLinks(), found = [];
+    [["web", WEB], ["email", EMAIL], ["phone", PHONE]].forEach(function (pair) {   // web addresses first
+      var m, re = new RegExp(pair[1].source, "g");
+      while ((m = re.exec(text))) {
+        var start = m.index, word = m[0];
+        if (pair[0] === "web") word = word.replace(/[.,;:!?)\]}'"]+$/, "");   // "...fees." -> "...fees"
+        var end = start + word.length;
+        // A phone number must stand on its own: not part of a reference like E-1001, a date or a longer number.
+        if (pair[0] === "phone" && (/[\w\-\/.]/.test(text.charAt(start - 1)) || /\w/.test(text.charAt(end)))) continue;
+        var taken = found.some(function (f) { return start < f.end && end > f.start; });
+        if (!taken) found.push({ start: start, end: end, kind: pair[0], text: word });
+      }
+    });
+    found.sort(function (a, b) { return a.start - b.start; });
+    var at = 0;
+    found.forEach(function (f) {
+      var link = linkFor(f.kind, f.text, ok);
+      if (!link) return;                       // not published in kb/: stays in the plain text around it
+      if (f.start > at) parent.appendChild(document.createTextNode(text.slice(at, f.start)));
+      var a = document.createElement("a");
+      a.href = link.href;
+      a.textContent = f.text;
+      if (link.newTab) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      parent.appendChild(a);
+      at = f.end;
+    });
+    if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
+  }
+  // One line of text with **bold** parts.
+  function addInline(parent, text) {
+    text.split(/\*\*(.+?)\*\*/).forEach(function (part, i) {
+      if (!part) return;
+      if (i % 2) { var b = document.createElement("b"); addLinked(b, part); parent.appendChild(b); }
+      else addLinked(parent, part);
     });
   }
-  // Turn the bot's plain text into safe HTML: paragraphs, bullet/numbered lists and **bold**.
+  // The bot's plain text as DOM nodes: paragraphs, bullet/numbered lists, **bold** and allowed links.
   function format(text) {
-    var html = "", list = null;
-    esc(text).split(/\n/).forEach(function (line) {
+    var out = document.createDocumentFragment(), list = null;
+    String(text).split(/\n/).forEach(function (line) {
       var t = line.trim(), m;
       if ((m = t.match(/^[-*•]\s+(.*)$/)) || (m = t.match(/^\d+[.)]\s+(.*)$/))) {
         var type = /^\d/.test(t) ? "ol" : "ul";
-        if (list !== type) { if (list) html += "</" + list + ">"; html += "<" + type + ">"; list = type; }
-        html += "<li>" + m[1] + "</li>";
+        if (!list || list.tagName.toLowerCase() !== type) { list = document.createElement(type); out.appendChild(list); }
+        var li = document.createElement("li");
+        addInline(li, m[1]);
+        list.appendChild(li);
         return;
       }
-      if (list) { html += "</" + list + ">"; list = null; }
-      if (t) html += "<p>" + t + "</p>";
+      list = null;
+      if (t) { var p = document.createElement("p"); addInline(p, t); out.appendChild(p); }
     });
-    if (list) html += "</" + list + ">";
-    return html.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    return out;
   }
   function scrollDown() { msgs.scrollTop = msgs.scrollHeight; }
   function render(entry) {
     var el = document.createElement("div");
     el.className = "sc-msg " + (entry.who === "you" ? "sc-you" : "sc-bot") + (entry.error ? " sc-error" : "");
-    if (entry.who === "you") el.textContent = entry.text; else el.innerHTML = format(entry.text);
+    if (entry.who === "you") el.textContent = entry.text; else el.appendChild(format(entry.text));
     msgs.appendChild(el);
     scrollDown();
     return el;
@@ -224,9 +291,13 @@
     consent: function (body) {
       var card = document.createElement("div");
       card.className = "sc-msg sc-bot sc-card sc-consent";
-      card.innerHTML = "<h4>Privacy notice</h4>" + format(body.notice || "We use your details only to answer your request.") +
-        '<div class="sc-card-actions"></div>';
-      var row = card.querySelector(".sc-card-actions");
+      var title = document.createElement("h4");
+      title.textContent = "Privacy notice";
+      card.appendChild(title);
+      card.appendChild(format(body.notice || "We use your details only to answer your request."));
+      var row = document.createElement("div");
+      row.className = "sc-card-actions";
+      card.appendChild(row);
       [{ label: "I agree", agree: true }, { label: "No thanks", agree: false, alt: true }].forEach(function (choice) {
         var b = document.createElement("button");
         b.type = "button";

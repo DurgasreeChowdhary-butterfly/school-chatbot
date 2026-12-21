@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from . import config, db, jobs, sessions, staff, workdays
+from . import config, contacts, db, jobs, sessions, staff, workdays
 from .chat_service import FALLBACK_REPLY, handle_message
 from .knowledge import KB_DIR, load_all_campuses
 from .llm.base import LLMProvider
@@ -83,6 +83,8 @@ app.mount("/widget", StaticFiles(directory=WIDGET_DIR), name="widget")
 
 # School name, campuses and menus for the chat window (from kb/school.json).
 SCHOOL = json.loads((KB_DIR / "school.json").read_text(encoding="utf-8"))
+# Contacts the chat window may make clickable: only those published in kb/ (see contacts.py).
+LINKS = contacts.allowed(KNOWLEDGE, SCHOOL)
 
 
 def privacy_notice(campus: str) -> str:
@@ -178,6 +180,7 @@ def widget_config():
         "assistant_name": SCHOOL["assistant_name"],
         "campuses": campuses,
         "menus": SCHOOL["menus"],
+        "links": LINKS,
     }
 
 

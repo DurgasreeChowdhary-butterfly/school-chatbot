@@ -2,6 +2,7 @@
   "_note": "DUMMY DATA. Fictional school. Replace with the real school's details. Read by the chat window and the staff page.",
   "school_name": "Demo International School",
   "assistant_name": "School Assistant",
+  "website": "https://www.example.com",
   "campuses": [
     {"id": "pilot-campus", "name": "Campus A"}
   ],

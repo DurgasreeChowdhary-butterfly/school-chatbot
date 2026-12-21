@@ -196,3 +196,114 @@ def test_vendor_choice_asks_the_backend(server, browser):
     page.get_by_role("button", name="Business or vendor enquiry").click()
     page.get_by_text("scripted test reply").wait_for()
     page.close()
+
+
+# ---------- Clickable contacts in bot replies ----------
+# Only phone numbers and emails published in kb/, and https links on the school's own website (kb/school.json),
+# become links. Everything else in a reply stays plain text, and nothing in a reply can run as code.
+
+def show_reply(page, text):
+    """Make the next /chat reply say `text` (as if the AI wrote it) and return the new bot message."""
+    import json
+    page.route("**/chat", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                      body=json.dumps({"reply": text, "demo": True})), times=1)
+    before = bot_messages(page).count()
+    page.locator(".sc-form input").fill("question")
+    page.locator(".sc-form button").click()
+    page.wait_for_function(f"document.querySelectorAll('.sc-msg.sc-bot:not(.sc-typing)').length > {before}")
+    return bot_messages(page).last
+
+
+def reply_page(server, browser, **options):
+    page = browser.new_page(viewport={"width": 400, "height": 820}, is_mobile=True, has_touch=True, **options)
+    walk_opening_flow(page, server)
+    return page
+
+
+def links(message):
+    return message.locator("a").evaluate_all("els => els.map(a => ({href: a.getAttribute('href'), text: a.textContent, "
+                                             "target: a.getAttribute('target'), rel: a.getAttribute('rel')}))")
+
+
+def test_kb_phone_numbers_in_any_format_become_tel_links(server, browser, shots):
+    page = reply_page(server, browser)
+    msg = show_reply(page, "Call +91 00000 00001, or 00000 00002, or 0000000001, or +91-00000-00002.")
+    found = links(msg)
+    assert [a["href"] for a in found] == ["tel:+910000000001", "tel:+910000000002",
+                                          "tel:+910000000001", "tel:+910000000002"], found
+    assert [a["text"] for a in found] == ["+91 00000 00001", "00000 00002", "0000000001", "+91-00000-00002"]
+    box = msg.locator("a").first.bounding_box()
+    assert box["height"] >= 24, f"link is too small to tap on a phone ({box['height']}px high)"
+    assert no_horizontal_scroll(page)
+    page.screenshot(path=shots / "links-phone.png")
+    page.close()
+
+
+def test_kb_emails_become_mailto_links(server, browser):
+    page = reply_page(server, browser)
+    msg = show_reply(page, "Write to admissions.campusa@example.com or ACCOUNTS.campusa@example.com.")
+    assert [a["href"] for a in links(msg)] == ["mailto:admissions.campusa@example.com",
+                                               "mailto:accounts.campusa@example.com"]
+    page.close()
+
+
+def test_school_website_link_opens_in_a_new_tab_safely(server, browser):
+    page = reply_page(server, browser)
+    msg = show_reply(page, "The fee list is on https://www.example.com/admissions/fees.")
+    [a] = links(msg)
+    assert a["href"] == "https://www.example.com/admissions/fees"  # the full stop is not part of the link
+    assert a["target"] == "_blank" and a["rel"] == "noopener noreferrer"
+    page.close()
+
+
+def test_contacts_not_in_the_kb_stay_plain_text(server, browser):
+    page = reply_page(server, browser)
+    text = "Call +91 98765 43210 or 040-2345 6789, or email someone@gmail.com."
+    msg = show_reply(page, text)
+    assert links(msg) == []
+    assert msg.inner_text().strip() == text
+    page.close()
+
+
+def test_numbers_that_are_not_phones_stay_plain_text(server, browser):
+    page = reply_page(server, browser)
+    text = "Fees are Rs 45,000 for 2027-28. Your references: E-1001, T-1002, C-1001. Starts 15/06/2027."
+    msg = show_reply(page, text)
+    assert links(msg) == []
+    assert msg.inner_text().strip() == text
+    page.close()
+
+
+def test_code_in_a_reply_is_shown_as_text_and_never_runs(server, browser):
+    page = reply_page(server, browser)
+    dialogs = []
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    text = ('<img src=x onerror="window.__xss=1"> <script>window.__xss=2</script> javascript:alert(1) '
+            '<a href="javascript:alert(1)">tap</a> <b onclick="alert(1)">bold</b>')
+    msg = show_reply(page, text)
+    page.wait_for_timeout(300)  # give an injected onerror handler time to fire
+    assert page.evaluate("window.__xss") is None
+    assert dialogs == []
+    assert msg.locator("img, script, a, [onclick], [onerror]").count() == 0
+    assert "<img src=x" in msg.inner_text() and "<script>" in msg.inner_text()
+    page.close()
+
+
+def test_http_and_other_domains_stay_plain_text(server, browser):
+    page = reply_page(server, browser)
+    text = ("http://www.example.com/fees https://evil.example.org/x https://www.example.com.evil.org/ "
+            "https://notexample.com/ https://user@www.example.com/")
+    msg = show_reply(page, text)
+    assert links(msg) == []
+    assert msg.inner_text().strip() == text
+    page.close()
+
+
+def test_lists_bold_and_line_breaks_still_work(server, browser):
+    page = reply_page(server, browser)
+    msg = show_reply(page, "**Fees** for Grade 3:\n- Tuition: call +91 00000 00001\n- Transport\n\nThank you.")
+    assert msg.locator("b").inner_text() == "Fees"
+    assert msg.locator("ul > li").count() == 2
+    assert msg.locator("p").count() == 2
+    assert msg.locator("li a[href='tel:+910000000001']").count() == 1  # links work inside lists too
+    page.close()

@@ -34,7 +34,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 11 | Chat window: one script tag, opening flow, campus and group choice, dark theme, phone width | DONE | `widget/chat.js`, `chat.css`; `test_widget_browser.py` | - |
 | 12 | Demo label in the chat window and staff page | DONE | `test_widget_browser.py` (`.sc-demo` and `#demo` visible), `test_staff.py`, `test_chat.py` | - |
 | 13 | Embed on another website, CORS allow/block | DONE | `docs/embed-test.html`; `test_embed_browser.py` | - |
-| 14 | Clickable links, emails and phone numbers in bot replies | NOT STARTED | `widget/chat.js` creates no links (no `href`/`mailto:`/`tel:` for replies) | C |
+| 14 | Clickable links, emails and phone numbers in bot replies | DONE | Only kb/-published phones and emails, and https links on the school website (kb/school.json); `backend/app/contacts.py`, `widget/chat.js` (DOM nodes, no innerHTML); `test_widget_browser.py` (8 link and XSS tests), `test_allowed_contacts.py` | - |
 | 15 | Browser support beyond Chrome/Chromium (Firefox, Safari engine, real phone) | NOT STARTED | Only Chromium/Chrome are used in the browser tests | C |
 | 16 | Enquiry capture with validated fields and backend-enforced confirmation | DONE | `enquiry_tools.py`, `validation.py`; `test_enquiries.py` | - |
 | 17 | Refuse details the person never typed | DONE | `validation.made_up`; `test_made_up_details.py` | - |
@@ -94,5 +94,5 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 ## Suggested next 3 build steps from bucket C
 
 1. ~~**Duplicate-save test (item 66)**~~: done 21 Dec 2026 (`tests/test_duplicate_save.py`); it found and fixed a real double save.
-2. **Clickable links, emails and phone numbers in replies (item 14):** a small change to `widget/chat.js` with a browser test. Parents can tap to call or email, which fits the motto of easier access to information.
+2. ~~**Clickable links, emails and phone numbers in replies (item 14)**~~: done 21 Dec 2026.
 3. **Staff logins and rate limits stored in SQLite (item 28):** a restart then no longer logs staff out or resets the limits. Medium size, and it removes a known weakness before deployment.
