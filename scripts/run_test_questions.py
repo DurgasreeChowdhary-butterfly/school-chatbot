@@ -78,11 +78,11 @@ def load_questions(file: Path, wanted: list[int] | None) -> list[dict]:
     return rows
 
 
-def new_output_path(folder: Path, label: str = "", now: datetime | None = None) -> Path:
+def new_output_path(folder: Path, label: str = "", now: datetime | None = None, prefix: str = "regression") -> Path:
     """docs/test-runs/regression[-label]-YYYY-MM-DD-HHMM.json, with -2, -3 ... added if that name is taken.
     The file is created empty straight away, so two runs can never pick the same name."""
     folder.mkdir(parents=True, exist_ok=True)
-    stem = "regression" + (f"-{label}" if label else "") + (now or datetime.now()).strftime("-%Y-%m-%d-%H%M")
+    stem = prefix + (f"-{label}" if label else "") + (now or datetime.now()).strftime("-%Y-%m-%d-%H%M")
     for n in range(1, 1000):
         path = folder / (stem + (f"-{n}" if n > 1 else "") + ".json")
         if path.with_suffix(".summary.json").exists():
@@ -105,18 +105,51 @@ def claim(path: Path) -> Path:
     return path
 
 
-def _clear_pause() -> None:
+def clear_pause() -> None:
     """Let the next try reach the AI again after a short "slow down" pause (test runner only)."""
     from backend.app import db
     with db.connect() as conn:
         conn.execute("DELETE FROM app_settings WHERE name IN ('ai_pause_until', 'ai_pause_reason')")
 
 
+def is_fallback(body: dict) -> bool:
+    """The fallback reply: the AI could not answer, so the bot showed the contacts and the callback form."""
+    return body.get("action") == "callback_form"
+
+
+def send_with_retry(post, counter, *, where: str, sleep=time.sleep, log=print) -> tuple[dict, str | None]:
+    """Send one chat message with post() (returns the /chat JSON) and handle the AI failing:
+    - "slow down" (rate limit): wait about a minute and try again; other passing failures: wait 30 s and try again
+      (ATTEMPTS tries in all);
+    - daily quota or budget used up: stop (returns the reason, so the caller saves what it has and ends);
+    - the counter refused a request (call limit reached): return at once (the caller checks counter.refused).
+    Returns (the last /chat reply, the stop reason or None). Shared by the question runner and simulate_users.py."""
+    from backend.app import ai_guard
+    from backend.app import main as app_main
+
+    body = {}
+    for attempt in range(1, ATTEMPTS + 1):
+        app_main.session_limiter.reset()
+        app_main.ip_limiter.reset()
+        body = post()
+        if not is_fallback(body) or counter.refused:
+            return body, None
+        status = ai_guard.status() or {}
+        if status.get("reason") in ("quota", "budget"):
+            return body, f"daily quota: {status.get('why')} (at {where}); partial results saved"
+        if attempt == ATTEMPTS:
+            break
+        wait = RATE_LIMIT_WAIT if status.get("reason") == "rate_limit" else OTHER_WAIT
+        log(f"   [{where}] fallback ({status.get('reason') or 'AI failed'}), waiting {wait}s, then retrying")
+        sleep(wait)
+        clear_pause()
+    return body, None
+
+
 def run(client, questions: list[dict], provider, out: Path, *, max_calls: int = DEFAULT_MAX_CALLS,
         gap: float = DEFAULT_GAP, repeat: int = 1, model: str = "?", sleep=time.sleep, log=print) -> dict:
     """Ask each question `repeat` times, each in a new chat session, through the app's /chat.
     Saves `out` (the answers, same format as earlier runs) and out.summary.json. Returns the summary."""
-    from backend.app import ai_guard
     from backend.app import main as app_main
 
     counter = counting(provider, max_calls)
@@ -142,25 +175,12 @@ def run(client, questions: list[dict], provider, out: Path, *, max_calls: int = 
             break
         if i:
             sleep(gap)
-            _clear_pause()  # a short pause from the last question's failures must not spoil this one
-        before, body = counter.calls, {}
-        for attempt in range(1, ATTEMPTS + 1):
-            app_main.session_limiter.reset()
-            app_main.ip_limiter.reset()
-            body = client.post("/chat", json={"session_id": f"regression-{uuid.uuid4().hex[:12]}",
-                                              "message": q["question"]}).json()
-            if body.get("action") != "callback_form" or counter.refused:
-                break
-            status = ai_guard.status() or {}
-            if status.get("reason") in ("quota", "budget"):
-                stopped = f"daily quota: {status.get('why')} (at question {q['id']}); partial results saved"
-                break
-            if attempt == ATTEMPTS:
-                break
-            wait = RATE_LIMIT_WAIT if status.get("reason") == "rate_limit" else OTHER_WAIT
-            log(f"   [{q['id']}] fallback ({status.get('reason') or 'AI failed'}), waiting {wait}s, then retrying")
-            sleep(wait)
-            _clear_pause()
+            clear_pause()  # a short pause from the last question's failures must not spoil this one
+        before = counter.calls
+        body, stopped = send_with_retry(
+            lambda: client.post("/chat", json={"session_id": f"regression-{uuid.uuid4().hex[:12]}",
+                                               "message": q["question"]}).json(),
+            counter, where=f"question {q['id']}", sleep=sleep, log=log)
         if counter.refused:
             # This answer needed more AI requests than the limit allows: it was cut off, so it is not kept.
             stopped = f"max-calls: limit of {max_calls} AI calls reached during question {q['id']} (answer not kept)"

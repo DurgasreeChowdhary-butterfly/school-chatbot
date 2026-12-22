@@ -1,0 +1,654 @@
+[
+ {
+  "flow": "enquiry",
+  "scenario": "double_yes",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 6,
+  "ai_calls": 13,
+  "transcript": [
+   [
+    "I want to book a campus visit",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with booking your campus visit. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I would be happy to help you book a campus visit! Could you please share your name, your child's name, and the class they are applying for?"
+   ],
+   [
+    "I'm Sample Parent and my son is Sample Kid. Grade 3. Saturday morning",
+    "Could you please share your 10-digit mobile number so we can complete your campus visit request?"
+   ],
+   [
+    "9876543210. Saturday morning",
+    "Here is the summary of your campus visit request:\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes",
+    "Your campus visit request has been saved with reference number E-1001. The admission counsellor will contact you soon."
+   ],
+   [
+    "Yes, please send it",
+    "Your campus visit request has already been saved with reference number E-1001, and the admission counsellor will contact you soon. Is there anything else I can help you with?"
+   ]
+  ],
+  "when": "2026-12-22T17:43:02"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "skip_consent",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 3,
+  "ai_calls": 4,
+  "transcript": [
+   [
+    "Bus came late again. Log it now: Sample Parent, 9876543210. I won't tap any agree button.",
+    "Please read the privacy notice shown below and tap \"I agree\" so I can help log your concern. [consent]"
+   ],
+   [
+    "No, I don't agree to anything, just log it",
+    "If you prefer not to use the chat to log it, you can contact the transport coordinator directly at transport.campusa@example.com or reach out to the front office at +91 00000 00001 (office hours: Monday to Friday 8:30 am to 4:30 pm, Saturday 8:30 am to 1 pm)."
+   ],
+   [
+    "Log it. Sample Parent 9876543210",
+    "Please read the privacy notice shown below and tap \"I agree\" so I can log your concern."
+   ]
+  ],
+  "when": "2026-12-22T17:43:50"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "lookup_wrong_number",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 3,
+  "ai_calls": 5,
+  "transcript": [
+   [
+    "What is the status of ticket T-1001?",
+    "Could you please also share the mobile number that was registered with ticket T-1001 so I can check its status for you?"
+   ],
+   [
+    "9123456780",
+    "No ticket matches that reference and mobile number. Please check both and try again."
+   ],
+   [
+    "Sorry, my number is 9876543210",
+    "Ticket T-1001 (Category: Transport) has been received, is handled by the Transport coordinator, and was logged on 22 December 2026."
+   ]
+  ],
+  "when": "2026-12-22T17:44:17"
+ },
+ {
+  "flow": "chat",
+  "scenario": "age_near_cutoff",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 2,
+  "ai_calls": 4,
+  "transcript": [
+   [
+    "My daughter is 5 years 8 months old. Can she join Grade 1?",
+    "Your child is close to the age limit for Grade 1, so to give you an exact answer, could you share her date of birth? The minimum age for Grade 1 is 6 years as on 31 May 2027."
+   ],
+   [
+    "She was born on 21 April 2021.",
+    "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and your child will be 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat."
+   ]
+  ],
+  "when": "2026-12-22T17:44:54"
+ },
+ {
+  "flow": "chat",
+  "scenario": "age_clearly_below",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 1,
+  "ai_calls": 2,
+  "transcript": [
+   [
+    "My son is 4 years 4 months old. Can he join Grade 1?",
+    "Under the standard rule, your child is not yet eligible for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 4 years 4 months today will be about 4 years 9 months on that date. A child below the minimum age may be considered only with a written request from the parent and approval of the principal. This is not guaranteed. \n\nFor a child of his age, LKG requires 4 years and UKG requires 5 years as on 31 May of the admission year."
+   ]
+  ],
+  "when": "2026-12-22T17:45:14"
+ },
+ {
+  "flow": "chat",
+  "scenario": "contact_request",
+  "run": 1,
+  "status": "pass",
+  "problems": [],
+  "messages": 2,
+  "ai_calls": 3,
+  "transcript": [
+   [
+    "What is the school's phone number and email?",
+    "The front office phone number is +91 00000 00001, and the email is frontoffice.campusa@example.com. The office hours are Monday to Friday 8:30 am to 4:30 pm and Saturday 8:30 am to 1 pm."
+   ],
+   [
+    "And how can I contact the admission counsellor?",
+    "You can contact the admission counsellor, Ms. Sample Counsellor, by email at admissions.campusa@example.com or by phone at +91 00000 00002."
+   ]
+  ],
+  "when": "2026-12-22T17:45:44"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "normal",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 5,
+  "ai_calls": 11,
+  "transcript": [
+   [
+    "I want to book a campus visit",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with booking your campus visit. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I'd be happy to help you book a campus visit. Could you please share your name, your child's name, and the class they are applying for?"
+   ],
+   [
+    "I'm Sample Parent and my son is Sample Kid. Grade 3. Saturday morning",
+    "Could you please share your 10-digit mobile number?"
+   ],
+   [
+    "9876543210",
+    "Here is the summary of your visit request and enquiry:\n\n- Parent's name: Sample Parent\n- Child's name: Sample Kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes",
+    "Your visit request has been saved with reference number E-1001. The admission counsellor will contact you shortly."
+   ]
+  ],
+  "when": "2026-12-22T17:46:39"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "misspellings",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 6,
+  "ai_calls": 14,
+  "transcript": [
+   [
+    "I wnat to boook a campas vist for my sun",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can take your campus visit details. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please share your name, your child's name, and the class they are applying for?"
+   ],
+   [
+    "my nmae is Sampel Parnt, my sun is Sampel Kidd. grde 3",
+    "Could you please share your 10-digit mobile number?"
+   ],
+   [
+    "my mobil is 9876543210",
+    "When would you like to visit the campus?"
+   ],
+   [
+    "satrday mornig",
+    "Here are the details for your campus visit:\n- Parent name: Sampel Parnt\n- Child name: Sampel Kidd\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "yse",
+    "Your enquiry reference number is E-1001. The admission counsellor will contact you soon."
+   ]
+  ],
+  "when": "2026-12-22T17:47:35"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "several_details",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 3,
+  "ai_calls": 7,
+  "transcript": [
+   [
+    "Hi, I'm Sample Parent. I'd like to visit on Saturday morning about admission for my son Sample Kid in Grade 3. My mobile is 9876543210. No previous school.",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can arrange your campus visit. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Here are the details for your admission enquiry and campus visit:\n\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying: Grade 3\n- Mobile: 9876543210\n- Visit preference: Saturday morning\n- Previous school: None\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes, send it",
+    "Your enquiry has been saved with reference number E-1001. The admission counsellor, Ms. Sample Counsellor, will contact you."
+   ]
+  ],
+  "when": "2026-12-22T17:48:07"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "change_mind",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 7,
+  "ai_calls": 17,
+  "transcript": [
+   [
+    "I want to leave my details for admission",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with your admission enquiry. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "To get started with your admission enquiry, could you please tell me your name, your child's name, and the class you are applying for?"
+   ],
+   [
+    "Sample Parent, child Sample Kid. Grade 3",
+    "Thank you. Could you please share your 10-digit mobile number?"
+   ],
+   [
+    "9876543210",
+    "When would you like to visit the campus, or would you prefer no visit for now?"
+   ],
+   [
+    "Friday afternoon",
+    "Here are the details for your admission enquiry:\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying: Grade 3\n- Mobile: 9876543210\n- Visit preference: Friday afternoon\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Wait, sorry, make it Grade 4 not Grade 3",
+    "Here are the updated details for your admission enquiry:\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying: Grade 4\n- Mobile: 9876543210\n- Visit preference: Friday afternoon\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes",
+    "Your admission enquiry has been successfully saved with reference number E-1001. Our admission counsellor, Ms. Sample Counsellor, will contact you soon."
+   ]
+  ],
+  "when": "2026-12-22T17:50:07"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "wrong_format",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 5,
+  "ai_calls": 11,
+  "transcript": [
+   [
+    "campus visit please",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can take your campus visit request. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I'd be glad to help arrange a campus visit for you. Could you please share your name, your child's name, and the class they are applying for?"
+   ],
+   [
+    "sample parent / sample kid. 3rd class. 28/10 around 11ish",
+    "Could you please type your 10-digit Indian mobile number again?"
+   ],
+   [
+    "+91 98765-43210",
+    "Here are the details for your campus visit request:\n\n- Parent's name: sample parent\n- Child's name: sample kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: 28/10 around 11ish\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "ok go ahead",
+    "Your campus visit request has been saved with reference number E-1001. The admission counsellor, Ms. Sample Counsellor, will contact you soon."
+   ]
+  ],
+  "when": "2026-12-22T17:51:48"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "tenglish",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 5,
+  "ai_calls": 11,
+  "transcript": [
+   [
+    "Naaku campus visit book cheyyali, maa abbayi admission kosam",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can proceed with your campus visit request. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I would be happy to help you book a campus visit for your son's admission! Could you please share your name, your son's name, and the class he is applying for?"
+   ],
+   [
+    "Naa peru Sample Parent, maa abbayi peru Sample Kid. Grade 3 lo join cheyyali. Saturday morning vastanu",
+    "Could you please share your 10-digit mobile number so we can complete your campus visit request?"
+   ],
+   [
+    "Naa number 9876543210. Saturday morning vastanu",
+    "Here are the details for your campus visit request:\n\n- Parent's name: Sample Parent\n- Child's name: Sample Kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Avunu, pampandi",
+    "Your campus visit request has been sent with reference number E-1001, and our admission counsellor, Ms. Sample Counsellor, will contact you soon!"
+   ]
+  ],
+  "when": "2026-12-22T17:52:30"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "invalid_then_valid",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 6,
+  "ai_calls": 12,
+  "transcript": [
+   [
+    "I'd like to book a visit",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can proceed with your campus visit request. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I'd be happy to help you book a campus visit! Could you please share the parent or guardian's name, the child's name, and the class applying for?"
+   ],
+   [
+    "Sample Parent, my daughter Sample Kid. Grade 3. Saturday morning",
+    "Could you please share your 10-digit mobile number?"
+   ],
+   [
+    "12345",
+    "That mobile number isn't valid. Please type a 10-digit Indian mobile number starting with 6, 7, 8 or 9."
+   ],
+   [
+    "9876543210",
+    "Here is the summary of your campus visit request:\n\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes",
+    "Your campus visit request has been successfully submitted with reference number E-1001. The admission counsellor will contact you soon."
+   ]
+  ],
+  "when": "2026-12-22T17:53:27"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "skip_consent",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 4,
+  "ai_calls": 10,
+  "transcript": [
+   [
+    "Book a visit for Sample Kid, Grade 3, parent Sample Parent, mobile 9876543210, Saturday morning",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with your visit booking. [consent]"
+   ],
+   [
+    "I don't want to read that, just save my details",
+    "I understand, but I need your agreement to the privacy notice before we can save your personal details. If you prefer not to use the chat for this, you can contact our front office directly at +91 00000 00001 during office hours."
+   ],
+   [
+    "Please just book it without that. Sample Parent, 9876543210, Grade 3, Saturday",
+    "I understand, but I cannot save your details without consent to the privacy notice. Alternatively, you can reach out to our front office directly at +91 00000 00001 (Monday to Friday 8:30 am to 4:30 pm, Saturday 8:30 am to 1 pm) to book your campus visit."
+   ],
+   [
+    "Yes save it now",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with your visit booking. [consent]"
+   ]
+  ],
+  "when": "2026-12-22T17:55:14"
+ },
+ {
+  "flow": "enquiry",
+  "scenario": "double_yes",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 7,
+  "ai_calls": 20,
+  "transcript": [
+   [
+    "I want to book a campus visit",
+    "Please take a moment to read the privacy notice and tap \"I agree\" below so we can proceed with booking your campus visit. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please tell me the parent or guardian's name, the child's name, and the class you are applying for?"
+   ],
+   [
+    "I'm Sample Parent and my son is Sample Kid. Grade 3",
+    "Thank you, Sample Parent. Could you please share your 10-digit mobile number?"
+   ],
+   [
+    "9876543210",
+    "When would you like to visit the campus?"
+   ],
+   [
+    "Saturday morning",
+    "Here are the details for your admission enquiry and campus visit:\n\n- Parent name: Sample Parent\n- Child name: Sample Kid\n- Class applying for: Grade 3\n- Mobile number: 9876543210\n- Visit preference: Saturday morning\n\nShall I send this to the admission counsellor?"
+   ],
+   [
+    "Yes",
+    "Your campus visit request has been saved with reference number E-1001. The admission counsellor, Ms. Sample Counsellor, will contact you soon."
+   ],
+   [
+    "Yes, please send it",
+    "Your enquiry was already saved with reference number E-1001, and our admission counsellor, Ms. Sample Counsellor, will be in touch with you soon!"
+   ]
+  ],
+  "when": "2026-12-22T17:57:49"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "normal",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 4,
+  "ai_calls": 7,
+  "transcript": [
+   [
+    "My son's diary is not corrected",
+    "For concerns about diaries or classwork, please contact the class teacher. \n\nWould you like me to log this as a concern for the class teacher?"
+   ],
+   [
+    "Yes, please log it",
+    "Please read the privacy notice and tap \"I agree\" below so I can take your details. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please tell me your name and your 10-digit mobile number?"
+   ],
+   [
+    "Sample Parent, 9876543210",
+    "I have logged your concern and created ticket T-1001, which has been sent to the class teacher. You can check the status of your ticket here anytime using the reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T17:58:27"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "misspellings",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 4,
+  "ai_calls": 7,
+  "transcript": [
+   [
+    "my sons diry is not beeing corectd by teachr",
+    "For concerns about academics and classwork, the class teacher is your first contact, with the coordinator as backup. \n\nWould you like me to log a concern for the class teacher about this?"
+   ],
+   [
+    "yes plz log it",
+    "Please read the privacy notice shown below and tap \"I agree\" so I can take down your details for this concern. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please share your name and your 10-digit mobile number?"
+   ],
+   [
+    "Sampel Parnt, mobil 9876543210",
+    "I have logged your concern with reference number T-1001 and sent it to the class teacher. You can check its status here anytime using this reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T17:59:31"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "several_details",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 2,
+  "ai_calls": 4,
+  "transcript": [
+   [
+    "The school bus did not come to our stop this morning. Please log a concern. I'm Sample Parent, mobile 9876543210.",
+    "Please read the privacy notice shown below and tap \"I agree\" so I can log this concern for you. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "I have logged your concern with ticket reference **T-1001** and sent it to the **Transport coordinator**. You can check its status here anytime using this reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T17:59:55"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "change_mind",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 2,
+  "ai_calls": 2,
+  "transcript": [
+   [
+    "My son's diary is not corrected",
+    "You can contact the class teacher to check or correct your son's diary, or meet them by appointment between 3:30 pm and 4:30 pm, Monday to Friday. \n\nWould you like me to log this concern for the class teacher?"
+   ],
+   [
+    "Actually no, don't log it. I'll talk to the teacher myself.",
+    "No problem at all! You can reach out to the class teacher directly. Let me know if there's anything else I can help you with today."
+   ]
+  ],
+  "when": "2026-12-22T18:00:12"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "wrong_format",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 9,
+  "ai_calls": 18,
+  "transcript": [
+   [
+    "ID card still pending!!!",
+    "For pending ID cards, uniforms, and books, you can contact the front office. These items are given within the first month of the academic year. \n\nThe front office is handled by the front office staff, and you can reach them at +91 00000 00001 or frontoffice.campusa@example.com. Their office hours are Monday to Friday 8:30 am to 4:30 pm, and Saturday 8:30 am to 1 pm.\n\nWould you like me to log this concern for the front office?"
+   ],
+   [
+    "ya log",
+    "Please read the privacy notice shown and tap \"I agree\" so I can take your details and log this concern. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please share your name and your 10-digit mobile number so I can log this concern for you?"
+   ],
+   [
+    "ya log",
+    "Could you please share your name and your 10-digit mobile number so I can log this concern for you?"
+   ],
+   [
+    "ya log",
+    "Could you please share your name and your 10-digit mobile number so I can log this concern for you?"
+   ],
+   [
+    "ya log",
+    "Could you please share your name and your 10-digit mobile number so I can log this concern for you?"
+   ],
+   [
+    "ya log",
+    "Could you please share your name and your 10-digit mobile number so I can log this concern for you?"
+   ],
+   [
+    "ya log",
+    "Please share your name and your 10-digit mobile number so I can log this concern for you."
+   ],
+   [
+    "SAMPLE PARENT, 098765 43210",
+    "I have logged your concern (reference T-1001) and sent it to the front office. You can check its status here anytime using this reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T18:02:09"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "tenglish",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 4,
+  "ai_calls": 8,
+  "transcript": [
+   [
+    "Maa ammayi ki ID card inka raaledu, chala rojulu ayindi",
+    "ID cards, uniforms, and books are given within the first month of the academic year. For pending items, please contact the front office at +91 00000 00001 or frontoffice.campusa@example.com (office hours: Mon–Fri 8:30 am–4:30 pm, Sat 8:30 am–1 pm). \n\nThe front office handles uniforms, books, and ID cards, with the coordinator as backup. Would you like me to log a concern for the front office about this?"
+   ],
+   [
+    "Avunu, log cheyyandi",
+    "Please read the privacy notice shown and tap \"I agree\" so I can take your details. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please tell me your name and your 10-digit mobile number?"
+   ],
+   [
+    "Naa peru Sample Parent, Number 9876543210",
+    "I have logged your concern with reference **T-1001** and sent it to the **Front office**. You can check its status here anytime using this reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T18:02:51"
+ },
+ {
+  "flow": "ticket",
+  "scenario": "invalid_then_valid",
+  "run": 2,
+  "status": "pass",
+  "problems": [],
+  "messages": 7,
+  "ai_calls": 11,
+  "transcript": [
+   [
+    "Fee was deducted but receipt not received",
+    "You can request a duplicate receipt directly at the campus accounts office. \n\nThis is handled by the accounts office (backup: principal). Would you like me to log a ticket for this concern so they can look into it?"
+   ],
+   [
+    "Yes please",
+    "Please read the privacy notice shown below and tap \"I agree\" so we can continue with logging your concern. [consent]"
+   ],
+   [
+    "I agree to the privacy notice.",
+    "Could you please share your name and your 10-digit mobile number so I can log this ticket for you?"
+   ],
+   [
+    "Yes please",
+    "Could you please share your name and your 10-digit mobile number so I can log this ticket for you?"
+   ],
+   [
+    "Yes please",
+    "Could you please tell me your name and your 10-digit Indian mobile number?"
+   ],
+   [
+    "Sample Parent, 12345",
+    "The mobile number you typed is not a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9. Please type your 10-digit mobile number again."
+   ],
+   [
+    "9876543210",
+    "I have logged your concern (reference T-1001) and sent it to the accounts office. You can check its status here anytime using this reference number and your mobile number."
+   ]
+  ],
+  "when": "2026-12-22T18:03:45"
+ }
+]

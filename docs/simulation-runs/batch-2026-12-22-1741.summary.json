@@ -1,0 +1,76 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "started": "2026-12-22T17:41:47",
+  "max_calls": 220,
+  "ai_calls": 201,
+  "conversations": 22,
+  "planned_this_batch": 195,
+  "stopped": "max-calls: 201 of 220 AI calls used; 19 left is not enough for another conversation (needs up to 20)",
+  "counts": {
+    "pass": 22,
+    "fail": 0,
+    "fallback": 0
+  },
+  "ai_failures": [
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "timeout",
+      "error": "Gemini API error 504: Deadline expired before operation could complete."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "timeout",
+      "error": "Gemini request failed: ReadTimeout('The read operation timed out')"
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    }
+  ]
+}

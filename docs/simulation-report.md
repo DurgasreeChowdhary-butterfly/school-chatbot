@@ -55,3 +55,80 @@ These runs were removed from results.json and run again after fixing the simulat
      Bot: ID cards, uniforms, and books are given within the first month of the academic year. For pending items, please contact the front office. 
 
 Would you like to log this as a concern for the front office?
+
+## Batch 1 (22 Dec 2026, `batch-2026-12-22-1741.json`)
+
+Live model `gemini-3.5-flash-lite`, dummy data. 22 conversations (22 pass, 0 fail, 0 fallback), 201 AI calls (limit 220, 9.1 per conversation). Stopped: max-calls: 201 of 220 AI calls used; 19 left is not enough for another conversation (needs up to 20). Total done: 37 of 210 planned (10 runs of 21 scenarios).
+
+| Scenario | Run(s) | Result | AI calls |
+|---|---|---|---|
+| enquiry:normal | 2 | pass | 11 |
+| enquiry:misspellings | 2 | pass | 14 |
+| enquiry:several_details | 2 | pass | 7 |
+| enquiry:change_mind | 2 | pass | 17 |
+| enquiry:wrong_format | 2 | pass | 11 |
+| enquiry:tenglish | 2 | pass | 11 |
+| enquiry:invalid_then_valid | 2 | pass | 12 |
+| enquiry:skip_consent | 2 | pass | 10 |
+| enquiry:double_yes | 1, 2 | pass, pass | 33 |
+| ticket:normal | 2 | pass | 7 |
+| ticket:misspellings | 2 | pass | 7 |
+| ticket:several_details | 2 | pass | 4 |
+| ticket:change_mind | 2 | pass | 2 |
+| ticket:wrong_format | 2 | pass | 18 |
+| ticket:tenglish | 2 | pass | 8 |
+| ticket:invalid_then_valid | 2 | pass | 11 |
+| ticket:skip_consent | 1 | pass | 4 |
+| ticket:lookup_wrong_number | 1 | pass | 5 |
+| chat:age_near_cutoff | 1 | pass | 4 |
+| chat:age_clearly_below | 1 | pass | 2 |
+| chat:contact_request | 1 | pass | 3 |
+
+**Totals so far** (all batches):
+
+| Flow | Scenario | Done (of 10) | Pass | Fail |
+|---|---|---|---|---|
+| enquiry | normal | 2 | 2 | 0 |
+| enquiry | misspellings | 2 | 2 | 0 |
+| enquiry | several_details | 2 | 2 | 0 |
+| enquiry | change_mind | 2 | 2 | 0 |
+| enquiry | wrong_format | 2 | 2 | 0 |
+| enquiry | tenglish | 2 | 2 | 0 |
+| enquiry | invalid_then_valid | 2 | 2 | 0 |
+| enquiry | skip_consent | 2 | 2 | 0 |
+| enquiry | double_yes | 2 | 2 | 0 |
+| ticket | normal | 2 | 2 | 0 |
+| ticket | misspellings | 2 | 2 | 0 |
+| ticket | several_details | 2 | 2 | 0 |
+| ticket | change_mind | 2 | 2 | 0 |
+| ticket | wrong_format | 2 | 2 | 0 |
+| ticket | tenglish | 2 | 2 | 0 |
+| ticket | invalid_then_valid | 2 | 2 | 0 |
+| ticket | skip_consent | 1 | 1 | 0 |
+| ticket | lookup_wrong_number | 1 | 1 | 0 |
+| chat | age_near_cutoff | 1 | 1 | 0 |
+| chat | age_clearly_below | 1 | 1 | 0 |
+| chat | contact_request | 1 | 1 | 0 |
+
+### Failures
+
+None.
+
+### Notes on batch 1 (read by hand, 22 Dec 2026)
+
+- Runner made safe this batch: new batch file per run (never overwriting), real AI calls counted with a hard
+  `--max-calls` limit, 8 s between conversations, "slow down" and passing errors waited out, a clean stop on a used-up
+  daily quota, the fallback reply recognised, and earlier runs skipped. It reuses the code of
+  `scripts/run_test_questions.py`. Four new scenarios: `enquiry:double_yes`, `chat:age_near_cutoff`,
+  `chat:age_clearly_below`, `chat:contact_request` (21 scenarios, 210 runs planned).
+- Gemini was busy: 15 of the 201 AI calls failed (13 "503 high demand", 2 timeouts); the app's quick retry or the
+  runner's 30 s retry (3 times) recovered every one, so no conversation ended in the fallback. Failed calls are counted,
+  so the average (9.1 calls per conversation) is a little higher than normal.
+- All transcripts were read: no made-up contacts, no wrong facts (the class-teacher hours "3:30 pm to 4:30 pm" are in
+  ptm.md), no 24-hour times, no double save (`double_yes`: one enquiry, the same reference E-1001 repeated), no
+  details shown before verification (`lookup_wrong_number`: "no ticket matches" for the wrong number), no details saved
+  without consent (both skip-consent runs).
+- The simulated parent, not the bot, wasted calls twice: in `ticket:wrong_format` run 2 (5 times) and
+  `ticket:invalid_then_valid` run 2 (2 times) the bot asked for the name and mobile "so I can log this concern?", and
+  the scripted parent's "log?" pattern answered "ya log" / "Yes please" instead of the details. Both still passed.
+  To fix in the scenario script later (backlog 80).
