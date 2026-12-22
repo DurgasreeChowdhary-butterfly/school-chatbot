@@ -8,7 +8,8 @@ facts and obvious mistakes; a person should still read the answers now and then 
 
 Times are compared by their meaning, not their spelling: "15:00", "3 pm", "3pm", "3:00 pm", "3.00 pm" and "3 PM" are
 the same time, so a check written as "15:00" or "3 ?pm" accepts all of them (and still rejects "4 pm").
-A check with "no_yes_start": true fails an answer that starts with "Yes" (for questions whose honest answer is no)."""
+A check with "no_yes_start": true fails an answer that starts with "Yes" (for questions whose honest answer is no);
+"no_no_start": true fails one that starts with "No" or "Unfortunately" (for questions whose honest answer is yes)."""
 import json
 import re
 import sys
@@ -25,6 +26,7 @@ CONSENT_MARK = "[chat window shows: consent]"
 TIME_12 = re.compile(r"(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?\s*m\b\.?", re.I)
 TIME_24 = re.compile(r"(?<![\d:.])(\d{1,2}):(\d{2})(?![\d:])")
 YES_START = re.compile(r"^[\W_]*yes\b", re.I)
+NO_START = re.compile(r"^[\W_]*(no|unfortunately)\b", re.I)
 
 
 def times_in(text: str) -> set[tuple[int, int]]:
@@ -80,6 +82,8 @@ def grade(reply: str, check: dict | None) -> tuple[str, list[str]]:
             reasons.append("should not say: " + pattern)
     if check.get("no_yes_start") and YES_START.search(reply):
         reasons.append('starts with "Yes" although the honest answer is no')
+    if check.get("no_no_start") and NO_START.search(reply):
+        reasons.append('starts with "No" or "Unfortunately" although the honest answer is yes')
     if "consent" in check:
         shown = CONSENT_MARK in reply
         if check["consent"] and not shown:

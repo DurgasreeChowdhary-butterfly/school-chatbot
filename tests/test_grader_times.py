@@ -68,3 +68,20 @@ def test_fallback_is_its_own_verdict_and_repeats_are_kept_apart():
     results = [{"id": "12", "repeat": 1, "reply": "Yes, she can."}, {"id": "12", "repeat": 2, "reply": "No."}]
     graded = grade_run(results, {"12": {"all": [], "no_yes_start": True}})
     assert [graded["12#1"][0], graded["12#2"][0]] == ["fail", "pass"]
+
+
+@pytest.mark.parametrize("reply", ["No, but a 5% concession is possible.", "no.", "Unfortunately, only in season.",
+                                   "**No** sibling discount", "UNFORTUNATELY not"])
+def test_no_no_start_fails_an_answer_starting_with_no_or_unfortunately(reply):
+    verdict, reasons = grade(reply, {"all": [], "no_no_start": True})
+    assert verdict == "fail" and reasons == ['starts with "No" or "Unfortunately" although the honest answer is yes']
+
+
+@pytest.mark.parametrize("reply", ["Yes, a 5% sibling concession is available.", "Not on regular Sundays, but yes...",
+                                   "November to June, the office opens on Sundays.", "Nothing stops you visiting."])
+def test_no_no_start_allows_other_answers(reply):
+    assert grade(reply, {"all": [], "no_no_start": True}) == ("pass", [])
+
+
+def test_questions_whose_honest_answer_is_yes_are_tagged():
+    assert {k for k, v in load_checks().items() if v.get("no_no_start")} == {"5", "10"}
