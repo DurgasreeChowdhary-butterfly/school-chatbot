@@ -127,7 +127,8 @@ Never the parent's name, mobile or message text (the same rule as the logs).
 | Account changes | 21 Dec 10:15, Admin, disabled the account of Ravi Kumar |
 | Replied to a parent | Only once a reply feature exists (there is none today) |
 
-The existing `audit_log` table gets a "who" column, so the history is in one place.
+~~The existing `audit_log` table gets a "who" column, so the history is in one place.~~ Built as a separate table
+`staff_audit` (22 Dec 2026): staff actions and system events are kept apart, and only staff actions need a "who".
 
 **What the staff page shows:**
 - Next to each enquiry, ticket and callback: "Last changed by Priya Rao, 21 Dec 10:05".
@@ -220,8 +221,13 @@ Accounts are **disabled, never deleted**:
    try again"). Guessing protection now counts per address AND per email. `tests/test_staff_login.py`.
 3. **Who sees what:** role filters on lists, CSV export and every action, Admin-only actions, tests for each role.
    (1.5 to 2 days)
-4. **Audit trail and guides:** "who" in the audit log, the "last changed by" note, the audit view, the staff guide,
-   runbook and decisions. (1 to 1.5 days)
+4. ~~**Audit trail and guides:** "who" in the audit log, the "last changed by" note, the audit view, the staff guide,
+   runbook and decisions.~~ **Done** 22 Dec 2026, with these choices: a **new table `staff_audit`** (who, action,
+   reference, detail, India time) instead of a "who" column in `audit_log`, which keeps the system events (purges, AI
+   pauses, the shared password switching off); every row is written in the same transaction as its action (`audit.py`);
+   only an **Admin** opens the trail (`/staff/audit`, filter by person or reference; no CSV export yet); each person
+   seeing their own lines waits for commit 3. Rows are kept `AUDIT_RETENTION_MONTHS` (default 12; question 12 below).
+   "Replied" is reserved for a reply feature (none exists). `tests/test_audit_trail.py`, `tests/test_audit_browser.py`.
 
 ---
 

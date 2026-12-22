@@ -74,6 +74,9 @@ ALLOWED_ORIGINS = _origins("ALLOWED_ORIGINS")
 # Months to keep enquiries, tickets, callbacks, emails and chats (scripts/purge_old_records.py deletes older ones;
 # anything still being followed up is kept). The privacy notice must say the same.
 RETENTION_MONTHS = _int("RETENTION_MONTHS", 12)
+# Months to keep the staff audit trail (who did what on the staff page); the same nightly purge deletes older rows.
+# Proposal 12 months, to be confirmed by the school (docs/plan-staff-accounts.md, question 12).
+AUDIT_RETENTION_MONTHS = max(1, _int("AUDIT_RETENTION_MONTHS", 12))
 
 # /docs and /openapi.json (the automatic API pages): on while testing, off when the real content is live.
 API_DOCS = _bool("API_DOCS", DEMO_MODE)

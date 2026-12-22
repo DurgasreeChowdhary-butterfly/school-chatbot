@@ -140,9 +140,11 @@ def test_delete_everything_for_one_mobile(client, fake):
     with db.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM chat_sessions").fetchone()[0] == 0
 
-    [entry] = client.get("/staff/api/data").json()["audit"]
-    assert entry["action"] == "Deleted on request"
-    assert "9876543210" not in json.dumps(entry) and mine_e not in json.dumps(entry)
+    # Recorded in the staff audit trail (who, the references and counts), never the number (tests/test_audit_trail.py).
+    with db.connect() as conn:
+        [entry] = [dict(r) for r in conn.execute("SELECT * FROM staff_audit WHERE action = 'deleted_data'")]
+    assert entry["who"] == "Shared password" and mine_e in entry["detail"]
+    assert "9876543210" not in json.dumps(entry)
 
 
 def test_person_deletion_needs_login_header_and_valid_number(client):

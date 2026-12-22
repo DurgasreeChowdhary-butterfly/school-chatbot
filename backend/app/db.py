@@ -99,6 +99,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action TEXT NOT NULL,
     detail TEXT NOT NULL
 );
+-- Who did what on the staff page (backend/app/audit.py). References only (E-/T-/C-), never parent details.
+-- at: India time. account_id NULL with who "Shared password" or "Server command".
+CREATE TABLE IF NOT EXISTS staff_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    account_id INTEGER,
+    who TEXT NOT NULL,
+    action TEXT NOT NULL,
+    ref TEXT,
+    detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS staff_audit_at ON staff_audit (at);
+CREATE INDEX IF NOT EXISTS staff_audit_ref ON staff_audit (ref);
+CREATE INDEX IF NOT EXISTS staff_audit_account ON staff_audit (account_id);
 CREATE TABLE IF NOT EXISTS chat_sessions (
     id TEXT PRIMARY KEY,
     history TEXT NOT NULL,

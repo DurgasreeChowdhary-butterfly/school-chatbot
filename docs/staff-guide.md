@@ -126,3 +126,4 @@ This cannot be undone. Tell the parent it is done.
 - Do not copy numbers or names into WhatsApp groups, personal phones or other files.
 - Do not share screenshots of this page.
 - Log out when you leave the computer.
+- What you open, change, export or delete is recorded under your name ("Last changed by" under each status); the Admin can see this record.

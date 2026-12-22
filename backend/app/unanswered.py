@@ -63,7 +63,7 @@ def open_questions(limit: int = 200) -> list[dict]:
             "ORDER BY last_at DESC, id DESC LIMIT ?", (limit,))]
 
 
-def mark_content_added(question_id: int) -> bool:
-    with db.connect() as conn:
+def mark_content_added(question_id: int, conn=None) -> bool:
+    with db._use(conn) as conn:
         return conn.execute("UPDATE unanswered SET status = 'content_added', handled_at = ? WHERE id = ?",
                             (db.now(), question_id)).rowcount > 0

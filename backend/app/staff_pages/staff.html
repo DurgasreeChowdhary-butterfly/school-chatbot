@@ -55,6 +55,7 @@
       <button type="button" id="refresh">Refresh</button>
       <button type="button" id="remind">Run reminders now</button>
       <span class="who" id="whoami"></span>
+      <a href="/staff/audit" id="auditLink" hidden>Audit trail</a>
       <a href="/staff/change-password" id="changePw" hidden>Change my password</a>
       <form method="post" action="/staff/logout"><button type="submit">Log out</button></form>
     </div>
@@ -94,7 +95,7 @@
     <div class="panel-head"><h2>Delete a person's data (on request)</h2>
       <p>When a parent asks for their details to be deleted: enter the mobile number they used, check what is stored,
         then type DELETE to confirm. This removes their enquiries, concerns, callback requests, emails and chats,
-        and cannot be undone. The log below keeps only what was done, never the number.</p></div>
+        and cannot be undone. The audit trail records who did it and the references, never the number.</p></div>
     <div class="form-row">
       <label for="delMobile">Mobile number</label>
       <input id="delMobile" inputmode="numeric" autocomplete="off" placeholder="10-digit mobile">
@@ -108,7 +109,8 @@
         <button type="button" class="danger" id="delGo">Delete everything for this number</button>
       </div>
     </div>
-    <h3>Audit log</h3>
+    <h3>System events</h3>
+    <p class="muted">Clean-ups of old records, AI pauses and login changes (no personal details).</p>
     <div class="scroll" id="audit"></div>
   </section>
 </div>
@@ -133,14 +135,22 @@ function statusSelect(kind, row) {
   const options = STATUSES[kind].map(s => `<option${s === row.status ? " selected" : ""}>${esc(s)}</option>`).join("");
   return `<select data-kind="${kind}" data-ref="${esc(row.ref)}" aria-label="Status of ${esc(row.ref)}">${options}</select>`;
 }
+let CHANGES = {};
+function lastChange(ref) {
+  const c = CHANGES[ref];
+  return c ? `<br><span class="muted">Last changed by ${esc(c.who)}, ${when(c.at)}</span>` : "";
+}
 function table(id, rows, headers, cells) {
   $(id).innerHTML = rows.length
     ? `<table><thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cells(r).map(c => `<td${c.cls ? ` class="${c.cls}"` : ""}>${c.html ?? c}</td>`).join("")}</tr>`).join("")}</tbody></table>`
     : '<p class="empty">Nothing yet.</p>';
 }
-async function load() {
-  const d = await api("/staff/api/data");
+async function load(viewed) {
+  // viewed: the page opening or the Refresh button (recorded in the audit trail); reloads after an action are not.
+  const d = await api("/staff/api/data" + (viewed ? "?viewed=1" : ""));
   STATUSES = d.statuses;
+  CHANGES = d.last_changes || {};
+  $("#auditLink").hidden = !d.me.admin;
   $("#whoami").textContent = d.me.role ? `Logged in: ${d.me.name} (${d.me.role})` : `Logged in: ${d.me.name}`;
   $("#changePw").hidden = !d.me.role;
   $("#demo").hidden = !d.demo; $("#demoBanner").hidden = !d.demo;
@@ -152,16 +162,16 @@ async function load() {
   if (a) $("#attackBanner").textContent = `Possible attack on the staff login: ${a.failures} wrong passwords from ${a.addresses} addresses in the last ${a.minutes} minutes. Logins with the right password still work; wrong ones are slowed down. If this continues, tell the person who runs the server.`;
   table("#enquiries", d.enquiries, ["Ref", "Parent", "Child and class", "Mobile", "Visit", "Routed to", "Status", "Logged", "Notes"], e => [
     `<b>${esc(e.ref)}</b>`, esc(e.parent_name), `${esc(e.child_name)} · ${esc(e.class_applying)}`, esc(e.mobile),
-    esc(e.visit_preference), esc(e.assigned_to), statusSelect("enquiries", e), when(e.created_at),
+    esc(e.visit_preference), esc(e.assigned_to), statusSelect("enquiries", e) + lastChange(e.ref), when(e.created_at),
     { cls: "wrap-text", html: [e.previous_school && `Previous: ${esc(e.previous_school)}`, e.reason && `Reason: ${esc(e.reason)}`, e.notes && `<pre>${esc(e.notes)}</pre>`, e.escalated_at ? '<span class="pill urgent">Escalated</span>' : e.reminded_at ? '<span class="pill warn">Reminded</span>' : ""].filter(Boolean).join("<br>") }
   ]);
   table("#tickets", d.tickets, ["Ref", "Category", "Concern", "Parent", "First contact", "Backup", "Status", "Logged"], t => [
     `<b>${esc(t.ref)}</b>${t.urgent ? ' <span class="pill urgent">Urgent</span>' : ""}${t.escalated_at ? ' <span class="pill warn">Escalated</span>' : ""}`,
     esc(t.category), { cls: "wrap-text", html: esc(t.description) }, `${esc(t.parent_name)}<br><span class="muted">${esc(t.mobile)}</span>`,
-    esc(t.first_contact), esc(t.backup_contact), statusSelect("tickets", t), when(t.created_at)
+    esc(t.first_contact), esc(t.backup_contact), statusSelect("tickets", t) + lastChange(t.ref), when(t.created_at)
   ]);
   table("#callbacks", d.callbacks, ["Ref", "Name", "Mobile", "About", "To", "Status", "Logged"], c => [
-    `<b>${esc(c.ref)}</b>`, esc(c.name), esc(c.mobile), { cls: "wrap-text", html: esc(c.reason) }, esc(c.assigned_to), statusSelect("callbacks", c), when(c.created_at)
+    `<b>${esc(c.ref)}</b>`, esc(c.name), esc(c.mobile), { cls: "wrap-text", html: esc(c.reason) }, esc(c.assigned_to), statusSelect("callbacks", c) + lastChange(c.ref), when(c.created_at)
   ]);
   table("#unanswered", d.unanswered, ["Last asked", "Question", "Times", ""], q => [
     when(q.last_at), { cls: "wrap-text", html: esc(q.question) }, String(q.count),
@@ -184,7 +194,7 @@ async function load() {
 }
 document.addEventListener("change", async e => {
   const s = e.target.closest("select[data-kind]"); if (!s) return;
-  try { await api("/staff/api/status", { kind: s.dataset.kind, ref: s.dataset.ref, status: s.value }); toast(`${s.dataset.ref}: ${s.value}`); }
+  try { await api("/staff/api/status", { kind: s.dataset.kind, ref: s.dataset.ref, status: s.value }); toast(`${s.dataset.ref}: ${s.value}`); load(); }
   catch (err) { toast("Could not save: " + err.message); load(); }
 });
 const NAMES = { enquiries: "enquiry", tickets: "concern", callbacks: "callback request", outbox: "email", chat_sessions: "chat" };
@@ -224,9 +234,9 @@ document.addEventListener("click", async e => {
   catch (err) { toast("Could not resend: " + err.message); }
   load();
 });
-$("#refresh").onclick = () => load().then(() => toast("Refreshed"));
+$("#refresh").onclick = () => load(true).then(() => toast("Refreshed"));
 $("#remind").onclick = async () => { const r = await api("/staff/api/run-reminders", {}); toast(`${r.notifications} reminder(s) created`); load(); };
-load();
+load(true);
 </script>
 </body>
 </html>

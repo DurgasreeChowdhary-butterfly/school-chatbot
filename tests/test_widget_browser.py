@@ -182,6 +182,8 @@ def test_staff_page_login_and_status_change(server, browser, shots):
     page.select_option(f"select[data-ref='{t['ref']}']", "In progress")
     page.get_by_text(f"{t['ref']}: In progress").wait_for()  # confirmation toast
     assert db.find_one("tickets", ref=t["ref"])["status"] == "In progress"
+    page.get_by_text("Last changed by Shared password").wait_for()   # the audit trail's note under the status
+    assert page.locator("#auditLink").is_hidden()                     # the audit trail is for an Admin only
     assert no_horizontal_scroll(page)
     page.screenshot(path=shots / "5-staff-view.png", full_page=True)
 

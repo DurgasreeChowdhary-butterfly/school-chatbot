@@ -65,7 +65,7 @@ def test_a_staff_log_in_with_email_and_the_session_belongs_to_their_account(clie
     assert account_id == accounts.list_accounts()[0]["id"]
     assert change(client, temporary, NEW_PASSWORD).status_code == 303
     me = client.get("/staff/api/data").json()["me"]
-    assert me == {"name": "Priya Rao", "role": "Accounts office"}
+    assert me == {"name": "Priya Rao", "role": "Accounts office", "admin": False}
 
 
 # ---------- (b) the same answer for a wrong password and an unknown email ----------

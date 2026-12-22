@@ -34,7 +34,10 @@ def check_backup(path: Path) -> dict[str, int]:
             missing = [t for t in TABLES if t not in tables]
             if missing:
                 raise ValueError(f"This is not a chatbot backup (no {', '.join(missing)} table).")
-            return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}
+            counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}
+            if "staff_audit" in tables:   # backups from before the audit trail (Dec 2026) do not have it
+                counts["audit rows"] = conn.execute("SELECT COUNT(*) FROM staff_audit").fetchone()[0]
+            return counts
     except sqlite3.DatabaseError as e:
         raise ValueError(f"This file is not a database the chatbot can use ({e}).") from None
 

@@ -137,7 +137,7 @@ def test_f_disabling_keeps_the_row_and_its_history():
     row = account_row()
     assert row["active"] == 0 and row["disabled_at"]
     with db.connect() as conn:
-        history = [r["detail"] for r in conn.execute("SELECT detail FROM audit_log ORDER BY id")]
+        history = [r["detail"] for r in conn.execute("SELECT detail FROM staff_audit ORDER BY id")]
     assert any("created" in h for h in history) and any("disabled" in h for h in history)
     accounts.set_active(EMAIL, True)
     assert account_row()["active"] == 1

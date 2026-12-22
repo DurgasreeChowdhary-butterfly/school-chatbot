@@ -16,7 +16,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
-from . import accounts, ai_guard, config, db, jobs, notify, retention, unanswered
+from . import accounts, ai_guard, audit, config, db, jobs, notify, retention, unanswered
 from .logs import short_id
 from .ratelimit import key_hash
 
@@ -150,12 +150,15 @@ def _require_login(request: Request) -> dict:
     return session
 
 
-def _start_session(account_id: int | None) -> str:
+def _start_session(account: dict | None) -> str:
+    """A new login for this account (None: the shared password), with its "logged in" audit row."""
     token = secrets.token_urlsafe(32)
     now = time.time()
-    with db.connect() as conn:
+    account_id = account["id"] if account else None
+    with db.transaction() as conn:
         conn.execute("INSERT INTO staff_sessions (token_hash, created_at, expires_at, last_used_at, account_id) "
                      "VALUES (?, ?, ?, ?, ?)", (_token_hash(token), now, now + SESSION_SECONDS, now, account_id))
+        audit.record(conn, {"account_id": account_id, "name": account["name"] if account else ""}, "logged_in")
     return token
 
 
@@ -309,7 +312,7 @@ async def _email_login(request: Request, ip: str, email: str, password: str):
             await asyncio.sleep(delay)
         return _login_page("Wrong email or password.", 401)   # the same answer for an unknown email
 
-    token = _start_session(account["id"])
+    token = _start_session(account)
     accounts.record_login(account["id"])
     with db.connect() as conn:
         conn.execute("DELETE FROM rate_limit_events WHERE (bucket = ? AND key_hash = ?) OR (bucket = ? AND key_hash = ?)",
@@ -356,10 +359,11 @@ async def change_password(request: Request, current: str = Form(""), new: str = 
 
 @router.post("/staff/logout", include_in_schema=False)
 def logout(request: Request):
-    token = request.cookies.get(COOKIE, "")
-    if token:
-        with db.connect() as conn:
-            conn.execute("DELETE FROM staff_sessions WHERE token_hash = ?", (_token_hash(token),))
+    session = _session(request)
+    if session:
+        with db.transaction() as conn:
+            conn.execute("DELETE FROM staff_sessions WHERE token_hash = ?", (session["token_hash"],))
+            audit.record(conn, session, "logged_out")
     response = RedirectResponse("/staff", status_code=303)
     response.delete_cookie(COOKIE, path="/staff")
     return response
@@ -367,16 +371,33 @@ def logout(request: Request):
 
 # ---------- Data for the staff page ----------
 
+def _plural(n: int, word: str) -> str:
+    many = word[:-1] + "ies" if word.endswith("y") else word + "s"
+    return f"{n} {word if n == 1 else many}"
+
+
+def _is_admin(session: dict) -> bool:
+    return session.get("account_id") is not None and session.get("role") == accounts.ADMIN
+
+
 @router.get("/staff/api/data")
-def staff_data(request: Request):
+def staff_data(request: Request, viewed: bool = False):
+    """Everything the staff page shows. viewed=1 (the page opening, or the Refresh button) writes a "viewed" audit
+    row; the reloads after an action do not."""
     session = _require_login(request)
+    enquiries, tickets, callbacks = db.list_rows("enquiries"), db.list_rows("tickets"), db.list_rows("callbacks")
+    if viewed:
+        with db.transaction() as conn:
+            audit.record(conn, session, "viewed", detail=f"the lists ({_plural(len(enquiries), 'enquiry')}, "
+                                                         f"{_plural(len(tickets), 'ticket')}, {_plural(len(callbacks), 'callback')})")
     return {
-        "me": {"name": session["name"], "role": session["role"]},
+        "me": {"name": session["name"], "role": session["role"], "admin": _is_admin(session)},
         "demo": config.DEMO_MODE,
         "statuses": STATUSES,
-        "enquiries": db.list_rows("enquiries"),
-        "tickets": db.list_rows("tickets"),
-        "callbacks": db.list_rows("callbacks"),
+        "enquiries": enquiries,
+        "tickets": tickets,
+        "callbacks": callbacks,
+        "last_changes": audit.last_changes(),
         "outbox": db.list_rows("outbox")[:300],
         "email_on": notify.smtp_configured(),
         "test_mode": notify.test_mode(),
@@ -395,22 +416,29 @@ class StatusChange(BaseModel):
 
 @router.post("/staff/api/status")
 def change_status(change: StatusChange, request: Request):
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
     if change.kind not in STATUSES or change.status not in STATUSES[change.kind]:
         raise HTTPException(status_code=400, detail="Unknown status.")
-    if not db.find_one(change.kind, ref=change.ref):
-        raise HTTPException(status_code=404, detail="Not found.")
-    db.update(change.kind, change.ref, status=change.status)
+    with db.transaction() as conn:   # the change and its audit row are saved together, or not at all
+        row = db.find_one(change.kind, conn=conn, ref=change.ref)
+        if not row:
+            raise HTTPException(status_code=404, detail="Not found.")
+        db.update(change.kind, change.ref, conn=conn, status=change.status)
+        audit.record(conn, session, "status", ref=row["ref"], detail=f"{row['status']} → {change.status}")
     log.info("Staff set %s %s to %s", change.kind, change.ref, change.status)
     return {"ok": True}
 
 
 @router.post("/staff/api/run-reminders")
 def run_reminders_now(request: Request):
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
-    return {"notifications": jobs.run_reminders()}
+    made = jobs.run_reminders()
+    # The job sends emails, so it cannot run inside one database transaction; its audit row follows straight after.
+    with db.transaction() as conn:
+        audit.record(conn, session, "ran_reminders", detail=_plural(made, "notification"))
+    return {"notifications": made}
 
 
 class Resend(BaseModel):
@@ -419,13 +447,15 @@ class Resend(BaseModel):
 
 @router.post("/staff/api/resend")
 def resend_email(req: Resend, request: Request):
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
     if not notify.smtp_configured():
         raise HTTPException(status_code=400, detail="Email is not set up (SMTP_HOST is empty in .env).")
     row = notify.resend(req.id)
     if row is None:
         raise HTTPException(status_code=404, detail="Not found.")
+    with db.transaction() as conn:   # after sending (an email cannot be part of a database transaction)
+        audit.record(conn, session, "resent_email", detail=f"email #{req.id}")
     log.info("Staff resent email %s: %s", req.id, row["status"])
     return {"ok": True, "status": row["status"], "error": row["error"]}
 
@@ -433,10 +463,12 @@ def resend_email(req: Resend, request: Request):
 @router.post("/staff/api/unanswered/{question_id}/done")
 def unanswered_done(question_id: int, request: Request):
     """Staff added the missing information to the knowledge files."""
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
-    if not unanswered.mark_content_added(question_id):
-        raise HTTPException(status_code=404, detail="Not found.")
+    with db.transaction() as conn:
+        if not unanswered.mark_content_added(question_id, conn=conn):
+            raise HTTPException(status_code=404, detail="Not found.")
+        audit.record(conn, session, "content_added", detail=f"unanswered question #{question_id}")
     return {"ok": True}
 
 
@@ -448,10 +480,10 @@ class Person(BaseModel):
 @router.post("/staff/api/person/preview")
 def person_preview(req: Person, request: Request):
     """Step 1 of a deletion request: what is stored for this mobile number (counts only)."""
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
     try:
-        return retention.preview_person(req.mobile)
+        return retention.preview_person(req.mobile, who=session)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -459,22 +491,24 @@ def person_preview(req: Person, request: Request):
 @router.post("/staff/api/person/delete")
 def person_delete(req: Person, request: Request):
     """Step 2: delete everything for this mobile number. The staff member must type DELETE to confirm."""
-    _require_login(request)
+    session = _require_login(request)
     _require_same_site_request(request)
     if req.confirm != "DELETE":
         raise HTTPException(status_code=400, detail="Type DELETE to confirm.")
     try:
-        return {"deleted": retention.delete_person(req.mobile)}
+        return {"deleted": retention.delete_person(req.mobile, who=session)}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/staff/export/{kind}.csv")
 def export_csv(kind: str, request: Request):
-    _require_login(request)
+    session = _require_login(request)
     if kind not in EXPORTS:
         raise HTTPException(status_code=404, detail="Unknown export.")
-    rows = db.list_rows(kind)
+    with db.transaction() as conn:   # the rows exported and the audit row come from the same moment
+        rows = [dict(r) for r in conn.execute(f"SELECT * FROM {kind} ORDER BY id DESC")]
+        audit.record(conn, session, "exported", detail=f"{kind} CSV ({_plural(len(rows), 'row')})")
     out = io.StringIO()
     if rows:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]))
@@ -492,3 +526,33 @@ def _safe_cell(value):
     if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + value
     return value
+
+
+# ---------- The audit trail (Admin only) ----------
+
+def _require_admin(request: Request) -> dict:
+    session = _require_login(request)
+    if not _is_admin(session):
+        raise HTTPException(status_code=403, detail="Only an Admin can see the audit trail.")
+    return session
+
+
+@router.get("/staff/audit", include_in_schema=False)
+def audit_page(request: Request):
+    session = _session(request)
+    if session is None or session["must_change"]:
+        return RedirectResponse("/staff", status_code=303)
+    _require_admin(request)
+    return FileResponse(PAGES / "audit.html")
+
+
+@router.get("/staff/api/audit")
+def audit_data(request: Request, who: str = "", ref: str = ""):
+    """The audit trail, newest first (at most 500 rows), filtered by staff member and/or reference."""
+    _require_admin(request)
+    try:
+        rows = audit.search(who=who.strip(), ref=ref.strip())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"rows": rows, "people": audit.people(), "keep_months": config.AUDIT_RETENTION_MONTHS,
+            "demo": config.DEMO_MODE}

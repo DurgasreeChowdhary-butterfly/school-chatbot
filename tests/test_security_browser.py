@@ -97,7 +97,10 @@ def test_delete_a_persons_data_from_the_staff_page(server, browser):
     assert db.find_one("enquiries", mobile="9000000077") is not None
     page.fill("#delConfirm", "DELETE")
     page.click("#delGo")
-    page.get_by_text("One person's data: 1 enquiry").wait_for()  # the audit log line
+    page.get_by_text("Deleted.").wait_for()
+    page.get_by_text("Deleteme Parent").wait_for(state="detached")
     assert db.find_one("enquiries", mobile="9000000077") is None
-    assert page.get_by_text("Deleteme Parent").count() == 0
+    with db.connect() as conn:                              # recorded in the staff audit trail, without the number
+        [detail] = [r[0] for r in conn.execute("SELECT detail FROM staff_audit WHERE action = 'deleted_data'")]
+    assert detail.startswith("one person's data: 1 enquiry") and "9000000077" not in detail
     page.close()

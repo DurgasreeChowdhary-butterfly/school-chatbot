@@ -244,6 +244,20 @@ If the chatbot container is not running, use `docker compose run --rm chatbot py
 `docker compose exec chatbot python ...` (it starts a one-off copy with the same database).
 On your own computer without Docker, the same steps are `.venv\Scripts\python.exe scripts\staff_accounts.py ...`.
 
+**The audit trail (who did what)**
+- Every action on the staff page is recorded with the person's name, the reference (E-, T-, C-) and the time (India
+  time): opening the lists, changing a status, exporting a CSV, checking or deleting a person's data, resending an email,
+  running reminders, "content added", logging in and out, and account changes. Never a parent's name, phone or email.
+- Under each status the staff page shows "Last changed by <name>, <time>".
+- **Only an Admin** sees the full record: the **Audit trail** link at the top of the staff page (`/staff/audit`).
+  Filter by staff member or by reference (for example `T-1004`). Others get "Only an Admin can see the audit trail".
+- Account commands typed on the server show as "Server command"; logins with the old shared password show as
+  "Shared password" (it cannot tell people apart, which is why personal accounts are better).
+- Rows are kept for `AUDIT_RETENTION_MONTHS` (default 12, in `.env`; the school confirms the number). The nightly
+  `scripts/purge_old_records.py --apply` deletes older ones (its output shows "audit row(s)"). Backups include the trail;
+  `restore_db.py` shows how many audit rows a backup has.
+- To answer "who changed T-1004?": open the Audit trail, type `T-1004` in Reference, press Show.
+
 **"The login is busy right now"**: more than `LOGIN_CONCURRENCY` (default 2) password checks were waiting for more
 than `LOGIN_WAIT_SECONDS` (default 5). It clears in seconds; chat is never slowed down by logins. Both are in `.env`.
 

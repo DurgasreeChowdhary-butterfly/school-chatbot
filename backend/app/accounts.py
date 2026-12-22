@@ -12,7 +12,7 @@ Rules:
 import logging
 import re
 
-from . import db, passwords, retention, routing
+from . import audit, db, passwords, retention, routing
 from .knowledge import KB_DIR
 
 log = logging.getLogger("chatbot.accounts")
@@ -79,7 +79,7 @@ def _must_find(conn, value: str):
     return row
 
 
-def create(name: str, email: str, role: str) -> tuple[dict, str]:
+def create(name: str, email: str, role: str, who: dict | None = None) -> tuple[dict, str]:
     """A new active account. Returns (account, temporary password). The password is not stored anywhere."""
     name, email, role = _name(name), _email(email), _role(role)
     temporary = passwords.temporary_password()
@@ -91,7 +91,7 @@ def create(name: str, email: str, role: str) -> tuple[dict, str]:
             "INSERT INTO staff_accounts (name, email, role, password_hash, must_change_password, created_at, updated_at)"
             " VALUES (?, ?, ?, ?, 1, ?, ?)", (name, email, role, passwords.hash_password(temporary), stamp, stamp))
         row = conn.execute("SELECT * FROM staff_accounts WHERE id = ?", (cur.lastrowid,)).fetchone()
-    retention.audit("Staff account", f"Account #{row['id']} created (role: {role})")
+        audit.record(conn, who, "account", detail=f"account #{row['id']} created (role: {role})")
     log.info("Staff account #%s created (%s)", row["id"], role)
     return _public(row), temporary
 
@@ -102,7 +102,7 @@ def list_accounts() -> list[dict]:
         return [_public(r) for r in conn.execute("SELECT * FROM staff_accounts ORDER BY active DESC, name")]
 
 
-def set_active(email: str, active: bool) -> dict:
+def set_active(email: str, active: bool, who: dict | None = None) -> dict:
     """Disable or enable an account. Nothing is deleted."""
     with db.transaction() as conn:
         row = _must_find(conn, email)
@@ -111,13 +111,13 @@ def set_active(email: str, active: bool) -> dict:
         if not active:
             conn.execute("DELETE FROM staff_sessions WHERE account_id = ?", (row["id"],))  # logged out at once
         row = conn.execute("SELECT * FROM staff_accounts WHERE id = ?", (row["id"],)).fetchone()
-    what = "enabled" if active else "disabled"
-    retention.audit("Staff account", f"Account #{row['id']} {what}")
+        what = "enabled" if active else "disabled"
+        audit.record(conn, who, "account", detail=f"account #{row['id']} {what}")
     log.info("Staff account #%s %s", row["id"], what)
     return _public(row)
 
 
-def reset_password(email: str) -> tuple[dict, str]:
+def reset_password(email: str, who: dict | None = None) -> tuple[dict, str]:
     """A new temporary password (the old password stops working). Returns (account, temporary password)."""
     temporary = passwords.temporary_password()
     with db.transaction() as conn:
@@ -126,7 +126,7 @@ def reset_password(email: str) -> tuple[dict, str]:
                      (passwords.hash_password(temporary), db.now(), row["id"]))
         conn.execute("DELETE FROM staff_sessions WHERE account_id = ?", (row["id"],))  # every login ends
         row = conn.execute("SELECT * FROM staff_accounts WHERE id = ?", (row["id"],)).fetchone()
-    retention.audit("Staff account", f"Account #{row['id']} password reset")
+        audit.record(conn, who, "account", detail=f"account #{row['id']} password reset")
     log.info("Staff account #%s password reset", row["id"])
     return _public(row), temporary
 
@@ -197,7 +197,8 @@ def change_password(account_id: int, new: str, keep_token_hash: str) -> dict:
                                         (SHARED_OFF, db.now())).rowcount == 1
             if switched_off:
                 conn.execute("DELETE FROM staff_sessions WHERE account_id IS NULL")  # shared-password logins end
-    retention.audit("Staff account", f"Account #{account_id} chose a new password")
+        audit.record(conn, {"account_id": account_id, "name": row["name"]}, "account",
+                     detail=f"account #{account_id} chose a new password")
     log.info("Staff account #%s chose a new password", account_id)
     if switched_off:
         retention.audit("Staff login", "The shared ADMIN_PASSWORD was switched off (an Admin set their own password)")

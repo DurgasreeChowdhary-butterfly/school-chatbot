@@ -8,7 +8,8 @@ import logging
 import re
 from datetime import datetime, timedelta
 
-from . import db
+from . import audit as staff_audit
+from . import config, db
 from .validation import normalize_mobile
 
 log = logging.getLogger("chatbot.retention")
@@ -20,7 +21,8 @@ KEEP_STATUSES = {  # still being followed up: never deleted for age
 }
 NAMES = {"enquiries": "enquiry", "tickets": "ticket", "callbacks": "callback", "outbox": "email",
          "chat_sessions": "chat", "unanswered": "unanswered question",  # unanswered: no numbers or emails
-         "staff_sessions": "expired staff login", "rate_limit_events": "old rate-limit count"}
+         "staff_sessions": "expired staff login", "rate_limit_events": "old rate-limit count",
+         "staff_audit": "audit row"}
 RATE_EVENTS_KEEP_SECONDS = 60 * 60  # longer than any rate-limit window (the longest is 15 minutes)
 
 
@@ -65,6 +67,10 @@ def purge_old(months: int, apply: bool = False, now: datetime | None = None) -> 
             "SELECT id FROM staff_sessions WHERE expires_at < ?", (right_now,))]
         plan["rate_limit_events"] = [r["id"] for r in conn.execute(
             "SELECT id FROM rate_limit_events WHERE at < ?", (right_now - RATE_EVENTS_KEEP_SECONDS,))]
+        # The staff audit trail has its own limit (AUDIT_RETENTION_MONTHS), counted in India time like its rows.
+        audit_limit = cutoff(config.AUDIT_RETENTION_MONTHS, now or staff_audit.now_india())
+        plan["staff_audit"] = [r["id"] for r in conn.execute(
+            "SELECT id FROM staff_audit WHERE at < ?", (audit_limit.isoformat(timespec="seconds"),))]
         counts = {t: len(ids) for t, ids in plan.items() if ids}
         if apply:
             for table, ids in plan.items():
@@ -105,25 +111,40 @@ def _text(history: str) -> str:
         return history or ""
 
 
-def preview_person(mobile: str) -> dict:
+def _refs(conn, found: dict) -> list[str]:
+    refs = []
+    for table in KEEP_STATUSES:
+        for i in found.get(table, []):
+            refs.append(conn.execute(f"SELECT ref FROM {table} WHERE id = ?", (i,)).fetchone()["ref"])
+    return sorted(refs)
+
+
+def preview_person(mobile: str, who: dict | None = None) -> dict:
+    """What is stored for this number (counts and open references). Writes one audit row (counts only)."""
     found = find_person(mobile)
     open_items = []
-    with db.connect() as conn:
+    with db.transaction() as conn:
         for table, keep in KEEP_STATUSES.items():
             for i in found.get(table, []):
                 row = conn.execute(f"SELECT ref, status FROM {table} WHERE id = ?", (i,)).fetchone()
                 if row["status"] in keep:
                     open_items.append(f"{row['ref']} ({row['status']})")
+        staff_audit.record(conn, who, "previewed_deletion",
+                           detail=f"what is stored for one person: {_plural({t: len(i) for t, i in found.items()})}")
     return {"counts": {t: len(ids) for t, ids in found.items()}, "open": open_items}
 
 
-def delete_person(mobile: str) -> dict[str, int]:
+def delete_person(mobile: str, who: dict | None = None) -> dict[str, int]:
+    """Delete everything for this number; the audit row (references and counts, no number) is written in the same
+    transaction."""
     found = find_person(mobile)
-    with db.connect() as conn:
+    counts = {t: len(ids) for t, ids in found.items()}
+    with db.transaction() as conn:
+        refs = _refs(conn, found)
         for table, ids in found.items():
             conn.execute(f"DELETE FROM {table} WHERE id IN ({', '.join('?' for _ in ids)})", ids)
-    counts = {t: len(ids) for t, ids in found.items()}
-    audit("Deleted on request", f"One person's data: {_plural(counts)}")
+        staff_audit.record(conn, who, "deleted_data", detail=f"one person's data: {_plural(counts)}"
+                           + (f" ({', '.join(refs)})" if refs else ""))
     log.info("Deleted one person's data on request: %s", _plural(counts))
     return counts
 

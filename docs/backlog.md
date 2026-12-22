@@ -101,6 +101,8 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 78 | Referrals to roles not named in kb/: Q8 said "the academic office", Q35 "the academic coordinator" (kb/ has "Coordinator" in escalation.md) | NOT STARTED | Seen in the 22 Dec 2026 runs (Q35 also in earlier runs); no contact details were made up. Watch; a check could flag role names not in kb/ | D |
 | 79 | Finish the simulated conversations: 173 of 210 runs left | NOT STARTED | `python scripts/simulate_users.py --max-calls 220` once per quota day (about 19-22 conversations each; about 8 batches) | D |
 | 80 | Simulated parent answers "ya log" when the bot asks for name and mobile "so I can log this concern?" (its 'log?' pattern is checked first) | NOT STARTED | Batch 1, ticket:wrong_format run 2 and ticket:invalid_then_valid run 2; the runs passed but wasted about 10 AI calls. Fix in `run_ticket`: check for name/mobile before the log question | D |
+| 81 | Staff audit trail (plan commit 4): who viewed, changed, exported, deleted; account changes; "last changed by"; Admin-only audit page; kept `AUDIT_RETENTION_MONTHS` | DONE | 22 Dec 2026: `backend/app/audit.py`, table `staff_audit`, `/staff/audit`; `tests/test_audit_trail.py` (20), `tests/test_audit_browser.py`. The school must confirm the months (plan question 12) | - |
+| 82 | Audit trail extras from the plan: CSV export of the trail, each person seeing their own lines, a date filter | NOT STARTED | Left out of commit 4; "own lines" goes with role filtering (commit 3, waits for the school) | C |
 
 ## Suggested next 3 build steps from bucket C
 

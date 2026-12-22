@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit trail</title>
+<style>
+  /* Same look as staff.html */
+  :root { color-scheme: light; --bg: #F2F4F8; --surface: #FFFFFF; --ink: #172033; --muted: #566178; --line: #D8DDE8;
+    --accent: #1D3A6B; --on-accent: #FFFFFF; --gold: #E3A21A; --gold-soft: #FFF3D6; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #0E1420; --surface: #172033; --ink: #E7ECF5; --muted: #9BA8BF; --line: #2A3650;
+    --accent: #8DB1EE; --on-accent: #0E1420; --gold: #F0B73A; --gold-soft: #3A2F12; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 0 16px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding-block: 16px 40px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 22px; }
+  .demo { background: var(--gold-soft); border: 1px solid var(--gold); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .muted { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; }
+  select, input, button, .btn { font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 0; text-decoration: none; }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); cursor: pointer; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 680px; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--line); padding: 6px 8px; white-space: nowrap; }
+  td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
+  td.wrap-text { max-width: 420px; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); padding: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div style="display:flex;gap:10px;align-items:center"><h1>Audit trail</h1><span class="demo" id="demo" hidden>DEMO · dummy data</span></div>
+    <a class="btn" href="/staff">Back to the staff view</a>
+  </header>
+  <section class="panel">
+    <p class="muted" id="intro">Who did what on the staff page, newest first (India time). Only references (E-, T-, C-) are kept,
+      never a parent's name, phone or email.</p>
+    <form id="filters">
+      <label>Staff member<select id="who"><option value="">Everyone</option></select></label>
+      <label>Reference<input id="ref" placeholder="e.g. T-1004" autocomplete="off" size="12"></label>
+      <button type="submit" class="primary">Show</button>
+      <button type="button" id="clear">Clear</button>
+    </form>
+    <p class="muted" id="note" role="status"></p>
+    <div class="scroll" id="rows"></div>
+  </section>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = s => s ? esc(s.replace("T", " ").slice(0, 16)) : "";
+let filled = false;
+async function load() {
+  const q = new URLSearchParams();
+  if ($("#who").value) q.set("who", $("#who").value);
+  if ($("#ref").value.trim()) q.set("ref", $("#ref").value.trim());
+  const r = await fetch("/staff/api/audit?" + q);
+  if (r.status === 401) { location.href = "/staff"; return; }
+  if (!r.ok) { $("#note").textContent = (await r.json().catch(() => ({}))).detail || r.statusText; return; }
+  const d = await r.json();
+  $("#demo").hidden = !d.demo;
+  if (!filled) {
+    for (const p of d.people) { const o = document.createElement("option"); o.value = p.value; o.textContent = p.label; $("#who").appendChild(o); }
+    filled = true;
+  }
+  $("#note").textContent = `${d.rows.length} row(s)${d.rows.length === 500 ? " (the newest 500; filter to see older ones)" : ""}. Rows are kept for ${d.keep_months} months.`;
+  $("#rows").innerHTML = d.rows.length
+    ? `<table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Reference</th><th>Details</th></tr></thead><tbody>${d.rows.map(a =>
+        `<tr><td>${when(a.at)}</td><td>${esc(a.who)}</td><td>${esc(a.action_label)}</td><td>${esc(a.ref)}</td><td class="wrap-text">${esc(a.detail)}</td></tr>`).join("")}</tbody></table>`
+    : '<p class="empty">Nothing found.</p>';
+}
+$("#filters").onsubmit = e => { e.preventDefault(); load(); };
+$("#clear").onclick = () => { $("#who").value = ""; $("#ref").value = ""; load(); };
+load();
+</script>
+</body>
+</html>
