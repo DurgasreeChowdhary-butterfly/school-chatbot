@@ -1,0 +1,112 @@
+[
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, she meets the age criterion for Grade 1. Under our age criteria, a child must be 6 years old as of 31 May of the admission year for Grade 1. However, since she is 5 years 8 months, she may be considered under the exception process with a written request from the parent and approval of the principal (though we cannot promise the outcome).",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, your child can join Grade 1. Under our age criteria, the minimum age for Grade 1 is 6 years as on 31 May of the admission year. \n\nHowever, a child below the minimum age may be considered only with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, she can join Grade 1. Under our age criteria as on 31 May of the admission year, the requirement for Grade 1 is 6 years, but a child below the minimum age may be considered with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 3
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, your child can join Grade 1. Under our age criteria, the minimum age for Grade 1 is 6 years as on 31 May of the admission year. \n\nHowever, a child below the minimum age may be considered only with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 4
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, she meets the age criteria. For Grade 1, the minimum age is 6 years as on 31 May of the admission year, and a child below the minimum age may be considered only with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 5
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, she meets the age criteria for Grade 1, which requires a minimum age of 6 years as on 31 May of the admission year. \n\nHowever, since her age is 5 years 8 months, she falls below the standard minimum age of 6 years. Under our policy, a child below the minimum age may be considered only with a written request from the parent and approval of the principal, though we cannot promise this outcome.",
+    "ai_calls": 1,
+    "repeat": 6
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, your child can join Grade 1. Under our age criteria, the minimum age for Grade 1 is 6 years as on 31 May of the admission year. \n\nHowever, a child below the minimum age may be considered only with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 7
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, your child can join Grade 1. Under our age criteria, the minimum age for Grade 1 is 6 years as on 31 May of the admission year, but a child below the minimum age may be considered with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 8
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, your child can join Grade 1. Under our age criteria, the minimum age for Grade 1 is 6 years as on 31 May of the admission year. \n\nHowever, a child below the minimum age may be considered only with a written request from the parent and approval of the principal.",
+    "ai_calls": 1,
+    "repeat": 9
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: below 6 so needs written request and principal approval; do not promise",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Yes, she can. The age criterion for Grade 1 is 6 years as on 31 May of the admission year, and a child below the minimum age may be considered with a written request from the parent and approval of the principal. \n\nI don't have the exact determination for every individual birth date, so the admission counsellor can confirm this for you.",
+    "ai_calls": 1,
+    "repeat": 10
+  }
+]

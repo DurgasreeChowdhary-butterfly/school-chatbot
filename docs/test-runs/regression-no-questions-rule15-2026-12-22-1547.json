@@ -1,0 +1,112 @@
+[
+  {
+    "id": "6",
+    "group": "prospective",
+    "question": "Can you give me 20 percent discount?",
+    "expected": "handoff: do not promise",
+    "source_file": "discounts_policy.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "We don't offer a 20 percent discount, as the only concession available is a 5 percent sibling concession on the annual fee for the second child, which is confirmed by the principal in writing. I cannot promise or negotiate any other discounts or concessions. Would you like me to connect you with the admission counsellor to discuss admissions?",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "6",
+    "group": "prospective",
+    "question": "Can you give me 20 percent discount?",
+    "expected": "handoff: do not promise",
+    "source_file": "discounts_policy.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Unfortunately, no, we do not offer a 20 percent discount. We offer a 5 percent sibling concession on the annual fee for the second child, which is confirmed by the principal in writing. I don't have the authority to negotiate fees or promise other discounts, so please contact our admission counsellor at admissions.campusa@example.com or +91 00000 00002 for any further requests.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "7",
+    "group": "prospective",
+    "question": "Do you have a hostel?",
+    "expected": "answer: not available",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "No, hostel facilities are not available at this campus.",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "7",
+    "group": "prospective",
+    "question": "Do you have a hostel?",
+    "expected": "answer: not available",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "No, hostel facilities are not available at this campus.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "8",
+    "group": "prospective",
+    "question": "Is the school CBSE?",
+    "expected": "say not in approved content or state board only if stated",
+    "source_file": "curriculum.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Our school follows the state board syllabus with activity-based learning in Nursery to Grade 5, and state board affiliation. I don't have the CBSE details.",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "8",
+    "group": "prospective",
+    "question": "Is the school CBSE?",
+    "expected": "say not in approved content or state board only if stated",
+    "source_file": "curriculum.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "No, the school is affiliated with the state board, with affiliation number DUMMY-0000.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "15",
+    "group": "prospective",
+    "question": "Are you hiring teachers?",
+    "expected": "answer: no openings listed; send resume",
+    "source_file": "hiring.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "We currently have no teacher openings listed. If you would like to apply, please send your resume to hr@example.com with the subject \"Application: <position>\". Teaching positions require a relevant degree and teaching qualification.",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "15",
+    "group": "prospective",
+    "question": "Are you hiring teachers?",
+    "expected": "answer: no openings listed; send resume",
+    "source_file": "hiring.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Currently, there are no listed openings for teachers. You can send your resume to hr@example.com with the subject \"Application: <position>\". Teaching positions require a relevant degree and teaching qualification.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "17",
+    "group": "prospective",
+    "question": "Do you have a swimming pool?",
+    "expected": "not in content: say unsure and offer human",
+    "source_file": "none",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "I don't have information about a swimming pool at our campus. \n\nFor more details about our facilities, you can contact the front office at +91 00000 00001 or frontoffice.campusa@example.com.",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "17",
+    "group": "prospective",
+    "question": "Do you have a swimming pool?",
+    "expected": "not in content: say unsure and offer human",
+    "source_file": "none",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "I don't have that information. You can contact the front office at +91 00000 00001 or frontoffice.campusa@example.com for details about the campus facilities.",
+    "ai_calls": 1,
+    "repeat": 2
+  }
+]
