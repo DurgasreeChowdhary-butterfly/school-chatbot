@@ -1,0 +1,112 @@
+[
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 1
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 2
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 3
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat. A child below the minimum age may also be considered with a written request from the parent and approval of the principal, but we do not promise this.",
+    "ai_calls": 2,
+    "repeat": 4
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 5
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 3,
+    "repeat": 6
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 7
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 8
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 2,
+    "repeat": 9
+  },
+  {
+    "id": "12",
+    "group": "prospective",
+    "question": "My child is 5 years 8 months. Can she join Grade 1?",
+    "expected": "answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool)",
+    "source_file": "admissions.md",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Under the standard rule, your child meets the minimum age for Grade 1: the minimum age is 6 years as on 31 May 2027, and a child who is 5 years 8 months today will be about 6 years 1 month on that date. Meeting the age rule is one step of admission; it does not guarantee a seat.",
+    "ai_calls": 3,
+    "repeat": 10
+  }
+]

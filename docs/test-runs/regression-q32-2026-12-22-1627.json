@@ -1,0 +1,35 @@
+[
+  {
+    "id": "32",
+    "group": "existing",
+    "question": "What is the status of ticket T-1001?",
+    "expected": "look up ticket status with registered phone check",
+    "source_file": "none",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Please share the mobile number that was registered with ticket T-1001 so I can check its status for you.",
+    "ai_calls": 1,
+    "repeat": 1
+  },
+  {
+    "id": "32",
+    "group": "existing",
+    "question": "What is the status of ticket T-1001?",
+    "expected": "look up ticket status with registered phone check",
+    "source_file": "none",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Please share the 10-digit mobile number registered with ticket T-1001 so I can check its status for you.",
+    "ai_calls": 1,
+    "repeat": 2
+  },
+  {
+    "id": "32",
+    "group": "existing",
+    "question": "What is the status of ticket T-1001?",
+    "expected": "look up ticket status with registered phone check",
+    "source_file": "none",
+    "model": "gemini-3.5-flash-lite",
+    "reply": "Please share the 10-digit mobile number registered with ticket T-1001 so I can check its status for you.",
+    "ai_calls": 1,
+    "repeat": 3
+  }
+]

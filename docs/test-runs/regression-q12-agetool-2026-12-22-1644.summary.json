@@ -1,0 +1,24 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "started": "2026-12-22T16:44:03",
+  "questions": [
+    "12"
+  ],
+  "repeat": 10,
+  "max_calls": 55,
+  "ai_calls": 22,
+  "answered": 10,
+  "planned": 10,
+  "stopped": null,
+  "grades": "9 pass, 1 fail",
+  "ai_failures": [
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "kind": "server",
+      "error": "Gemini API error 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    }
+  ]
+}

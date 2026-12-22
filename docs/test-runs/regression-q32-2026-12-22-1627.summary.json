@@ -1,0 +1,15 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "started": "2026-12-22T16:27:58",
+  "questions": [
+    "32"
+  ],
+  "repeat": 3,
+  "max_calls": 5,
+  "ai_calls": 3,
+  "answered": 3,
+  "planned": 3,
+  "stopped": null,
+  "grades": "3 pass, 0 fail",
+  "ai_failures": []
+}

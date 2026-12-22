@@ -2,6 +2,8 @@
 and ticket escalation (FakeLLM only)."""
 from datetime import datetime
 
+import pytest
+
 from backend.app import db, jobs, routing
 from backend.app.knowledge import KB_DIR
 from backend.app.ticket_tools import MAX_FAILED_LOOKUPS
@@ -78,6 +80,15 @@ def test_status_lookup_with_a_wrong_mobile_reveals_nothing(client, fake):
     missing = lookup(client, fake, "T-9999", "9876543210")
     assert wrong == missing == {"status": "no_match", "message": wrong["message"]}
     assert "Academics" not in str(wrong) and "Sample Parent" not in str(wrong)
+
+
+@pytest.mark.parametrize("mobile", [None, "", "12345", "not given"])
+def test_status_lookup_without_a_valid_mobile_reveals_nothing(client, fake, mobile):
+    """If the AI looks a ticket up before asking for the mobile (seen once in a live run of Q32), nothing leaks."""
+    new_ticket(client, fake)
+    [result] = tool_turn(client, fake, "status?", ("get_ticket_status", {"ticket_ref": "T-1001", "mobile": mobile}))
+    assert set(result) == {"error"} and "mobile number" in result["error"]
+    assert "Received" not in str(result) and "Class teacher" not in str(result)
 
 
 def test_status_lookups_lock_after_too_many_failures(client, fake):

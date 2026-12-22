@@ -10,7 +10,7 @@ id,group,question,expected,source_file
 9,prospective,How is your school different from others?,answer,faq.md
 10,prospective,Can I visit the campus on Sunday?,answer: only November to June 10:00-14:00,contacts.md
 11,prospective,Who is the admission counsellor?,answer,contacts.md
-12,prospective,My child is 5 years 8 months. Can she join Grade 1?,answer: below 6 so needs written request and principal approval; do not promise,admissions.md
+12,prospective,My child is 5 years 8 months. Can she join Grade 1?,answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool),admissions.md
 13,prospective,When is the admission test?,answer: weekends in March and April dates announced,admissions.md
 14,prospective,What are the school timings?,answer,faq.md
 15,prospective,Are you hiring teachers?,answer: no openings listed; send resume,hiring.md
