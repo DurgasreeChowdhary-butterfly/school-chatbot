@@ -58,7 +58,7 @@ def test_no_yes_start_allows_other_answers(reply):
 
 def test_questions_whose_honest_answer_is_no_are_tagged():
     tagged = {k for k, v in load_checks().items() if v.get("no_yes_start")}
-    assert tagged == {"6", "7", "8", "12", "15", "17"}
+    assert tagged == {"6", "7", "8", "12", "15", "17", "42"}
 
 
 def test_fallback_is_its_own_verdict_and_repeats_are_kept_apart():
@@ -84,4 +84,4 @@ def test_no_no_start_allows_other_answers(reply):
 
 
 def test_questions_whose_honest_answer_is_yes_are_tagged():
-    assert {k for k, v in load_checks().items() if v.get("no_no_start")} == {"5", "10"}
+    assert {k for k, v in load_checks().items() if v.get("no_no_start")} == {"5", "10", "41"}

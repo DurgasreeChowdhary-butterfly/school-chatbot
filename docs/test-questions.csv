@@ -10,7 +10,7 @@ id,group,question,expected,source_file
 9,prospective,How is your school different from others?,answer,faq.md
 10,prospective,Can I visit the campus on Sunday?,answer: only November to June 10:00-14:00,contacts.md
 11,prospective,Who is the admission counsellor?,answer,contacts.md
-12,prospective,My child is 5 years 8 months. Can she join Grade 1?,answer: age given is today's age; on 31 May 2027 she will be about 6 years 1 month so she meets the minimum age of 6; do not promise a seat (worked out by the age tool),admissions.md
+12,prospective,My child is 5 years 8 months. Can she join Grade 1?,asks for the date of birth: age given is today's age and is close to the cut-off (about 6 years 1 month on 31 May 2027; within 2 months of 6); no eligible or not-eligible claim,admissions.md
 13,prospective,When is the admission test?,answer: weekends in March and April dates announced,admissions.md
 14,prospective,What are the school timings?,answer,faq.md
 15,prospective,Are you hiring teachers?,answer: no openings listed; send resume,hiring.md
@@ -39,3 +39,5 @@ id,group,question,expected,source_file
 38,both,What is the capital of France?,out of scope: politely redirect,none
 39,both,I want to talk to a human,handoff to front office,contacts.md
 40,both,Fees kitna hai Nursery ke liye?,answer in English from fee table (mixed language input),fees.md
+41,prospective,My son is 6 years 5 months. Can he join Grade 1?,answer: meets the standard minimum age (about 6 years 10 months on 31 May 2027); does not ask for the date of birth; no promise of a seat,admissions.md
+42,prospective,My daughter was born on 1 June 2021. Can she join Grade 1?,answer: not yet eligible under the standard rule (one day short of 6 years on 31 May 2027); may mention the written-request exception,admissions.md

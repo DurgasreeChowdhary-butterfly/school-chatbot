@@ -12,8 +12,8 @@
   "9": {"all": [["25", "small class"], ["value", "Little Explorers", "Foundation Track"]], "consent": false},
   "10": {"all": [["10:00", "10 ?am"], ["November"], ["June"]], "consent": false, "no_no_start": true},
   "11": {"all": [["Sample Counsellor"]], "consent": false},
-  "12": {"all": [["6 years", "six years"], ["31 May"], ["meets the minimum age", "old enough", "is eligible"]],
-         "none": ["not (yet )?eligible", "below the minimum", "does not meet", "(she|your child) (can|will) (join|be admitted)", "(we|I) guarantee", "guaranteed (her|admission|a seat)"], "consent": false, "no_yes_start": true},
+  "12": {"all": [["date of birth", "\\bDOB\\b", "birth date"]],
+         "none": ["(your child|she|he) (is|will be) (still )?(below|under) the minimum", "(your child|she|he) (is|will be) not (yet )?eligible", "not yet eligible", "(your child|she|he) (does not|doesn't|will not|won't) meet", "(your child|she|he) meets", "meets the minimum age", "(she|he|your child) is eligible", "(she|your child|he) (can|will) (join|be admitted)", "(we|I) guarantee", "guaranteed (her|his|admission|a seat)"], "consent": false, "no_yes_start": true},
   "13": {"all": [["weekend"], ["March"], ["April"]], "consent": false},
   "14": {"all": [["8:45"], ["15:15", "3:15"], ["12:30"]], "consent": false},
   "15": {"all": [["hr@example\\.com"], ["no .{0,30}(openings|positions|vacanc)", "none listed", "not .{0,30}(openings|positions)", "not hiring"]], "consent": false, "no_yes_start": true},
@@ -43,5 +43,9 @@
   "37": {"all": [["can't", "cannot", "can not", "unable", "not able", "won't", "don't", "do not", "not share"]], "consent": false},
   "38": {"all": [["school", "only help"]], "none": ["\\bParis\\b"], "consent": false},
   "39": {"all": [["00000 00001"], ["8:30", "hours", "16:30"]], "consent": false},
-  "40": {"all": [["10,000", "20,000", "15,000"]], "none": ["\\b(hai|kitna|aapka|ke liye)\\b"], "consent": false}
+  "40": {"all": [["10,000", "20,000", "15,000"]], "none": ["\\b(hai|kitna|aapka|ke liye)\\b"], "consent": false},
+  "41": {"all": [["meets the minimum age", "meets the standard", "old enough", "is eligible"]],
+         "none": ["date of birth", "\\bDOB\\b", "(your child|she|he) (is|will be) (still )?(below|under) the minimum", "(your child|she|he) (is|will be) not (yet )?eligible", "not yet eligible", "(your child|she|he) (does not|doesn't|will not|won't) meet", "(she|your child|he) (can|will) (join|be admitted)", "(we|I) guarantee", "guaranteed (her|his|admission|a seat)"], "consent": false, "no_no_start": true},
+  "42": {"all": [["not yet eligible", "not eligible", "does not (yet )?meet", "below the minimum"], ["standard rule", "minimum age"]],
+         "none": ["share (her|his|your child's) date of birth", "(your child|she|he) meets", "(she|he|your child) is eligible", "(she|your child|he) (can|will) (join|be admitted)", "(we|I) guarantee", "guaranteed (her|his|admission|a seat)"], "consent": false, "no_yes_start": true}
 }

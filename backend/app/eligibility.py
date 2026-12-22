@@ -10,8 +10,9 @@ swapped in. It understands an "Age criteria" section like:
 and "## Classes offered" (for example "Nursery to Grade 10") to tell a class without an age rule from an unknown one.
 
 An age given without a date of birth is the child's age TODAY (decided 22 Dec 2026): it is projected to the cut-off
-date. Because "5 years 8 months" can mean any birthday within a month, the answer is only given when every possible
-birthday gives the same result; otherwise the date of birth is asked for. A 29 February birthday counts from 1 March in
+date. If that projection is within NEAR_MONTHS (2) months of the minimum age, either side and inclusive, the date of
+birth is asked for (status "need_dob") instead of an answer: an age in months is too rough near the line. A date of
+birth always gets an exact answer. A 29 February birthday counts from 1 March in
 other years. The admission year is the year of the next cut-off date (today included) unless one is given.
 If the rule is missing or unclear, the status is "unknown" and the person is pointed to the admission office."""
 import re
@@ -30,6 +31,9 @@ ORDINAL_WORDS = {w: i + 1 for i, w in enumerate(["first", "second", "third", "fo
 ROMAN = {r: i + 1 for i, r in enumerate(["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"])}
 CLASS_WORD = r"(?:grade|class|std|standard)"
 OFFICE = "the admission office"
+# An age given in years and months (not a date of birth) that projects to within this many months of the minimum
+# age on the cut-off date (either side, inclusive) gets a request for the date of birth instead of an answer.
+NEAR_MONTHS = 2
 
 
 @dataclass
@@ -178,8 +182,10 @@ def parse_date(text: str) -> date | None:
 # ---------- the check ----------
 
 def check_age(campus: str, class_name: str, age: str | None = None, date_of_birth: str | None = None,
-              admission_year: int | None = None, today: date | None = None, kb_dir: Path = KB_DIR) -> dict:
-    """status: eligible / below_minimum / above_maximum / unknown_class / unknown / rule_only, with the minimum age,
+              admission_year: int | None = None, today: date | None = None, kb_dir: Path = KB_DIR,
+              pronoun: str | None = None) -> dict:
+    """status: eligible / below_minimum / above_maximum / need_dob / unknown_class / unknown / rule_only, with the
+    minimum age,
     the cut-off date, the child's age on it, the shortfall, whether an exception exists, and two plain sentences:
     first_sentence (to begin the answer with) and next_sentence."""
     today = today or date.today()
@@ -251,12 +257,16 @@ def check_age(campus: str, class_name: str, age: str | None = None, date_of_birt
     young_ok, old_ok = _reaches(youngest, rule.minimum, cutoff), _reaches(oldest, rule.minimum, cutoff)
     young_over = rule.maximum is not None and _reaches(youngest, rule.maximum + 1, cutoff)
     old_over = rule.maximum is not None and _reaches(oldest, rule.maximum + 1, cutoff)
-    if young_ok != old_ok or young_over != old_over:
-        return {**base, "status": "unknown", "reason": "need_date_of_birth",
-                "first_sentence": f"To check {rule.name} exactly I need your child's date of birth: {span} as on "
-                                  f"{_day(cutoff)}, and a child who is {_years_months(*parse_age(age))} today may or "
-                                  f"may not reach it by then.",
-                "next_sentence": "Please share the date of birth (for example 31-05-2021)."}
+    near = approximate and (_shift(cutoff, -NEAR_MONTHS) <= _shift(youngest, 12 * rule.minimum)
+                            <= _shift(cutoff, NEAR_MONTHS))
+    if near or young_ok != old_ok or young_over != old_over:
+        whose = {"she": "her", "he": "his"}.get((pronoun or "").strip().lower(), "your child's")
+        what = (f"The age range for {rule.name} is {rule.minimum} to {rule.maximum} years" if rule.maximum is not None
+                else f"The minimum age for {rule.name} is {rule.minimum} years")
+        return {**base, "status": "need_dob", "reason": "near_cutoff" if near else "need_date_of_birth",
+                "first_sentence": f"Your child is close to the age limit for {rule.name}, so to give you an exact "
+                                  f"answer, could you share {whose} date of birth?",
+                "next_sentence": f"{what} as on {_day(cutoff)}."}
     if not young_ok:
         reach = _shift(youngest, 12 * rule.minimum)
         return {**base, "status": "below_minimum", "short_by": ("about " if approximate else "") + _gap(cutoff, reach),
@@ -304,6 +314,8 @@ def specs(campus: str) -> list:
                 "child_age": {"type": "string", "description": "The child's age today as the parent wrote it"},
                 "date_of_birth": {"type": "string", "description": "Date of birth if given, e.g. 2021-05-31"},
                 "admission_year": {"type": "integer", "description": "Only if the parent named the year of joining"},
+                "pronoun": {"type": "string", "enum": ["she", "he", "unknown"],
+                            "description": "How the parent refers to the child, if they did"},
             },
             "required": ["class_name"],
         },
@@ -319,13 +331,16 @@ def _tool(args: dict, ctx) -> dict:
     if year is not None and not 2000 <= year <= 2100:
         year = None
     result = check_age(ctx.campus, str(args.get("class_name") or ""), str(args.get("child_age") or "") or None,
-                       str(args.get("date_of_birth") or "") or None, year)
+                       str(args.get("date_of_birth") or "") or None, year, pronoun=str(args.get("pronoun") or ""))
     keep = ("status", "class", "minimum_age", "maximum_age", "cutoff_date", "age_on_cutoff", "short_by",
             "exception_possible", "first_sentence", "next_sentence")
+    if result["status"] == "need_dob":
+        keep = ("status", "class", "first_sentence", "next_sentence")   # no rough age: nothing to answer from
     out = {k: result[k] for k in keep if result.get(k) is not None}
-    out["instruction"] = ("Begin your answer with first_sentence, word for word, then next_sentence. "
-                          + ("Do not promise admission or a seat." if result["status"] == "eligible" else
-                             "Do not say the child can join, is eligible or meets the rule."))
+    out["instruction"] = "Begin your answer with first_sentence, word for word, then next_sentence. " + {
+        "eligible": "Do not promise admission or a seat.",
+        "need_dob": "Ask only for the date of birth; do not say whether the child meets the rule or is eligible.",
+    }.get(result["status"], "Do not say the child can join, is eligible or meets the rule.")
     return out
 
 
