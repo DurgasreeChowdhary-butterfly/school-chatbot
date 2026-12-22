@@ -46,7 +46,7 @@ REQUIRED = {
 }
 # Lines the bot and the code rely on, inside some files.
 REQUIRED_LINES = {
-    "contacts.md": ["Office hours", "Front office phone", "Admission counsellor"],
+    "contacts.md": ["Office hours", "Front office phone", "Front office email", "Admission counsellor"],
     "calendar.md": ["Holidays:"],
 }
 ROUTING_KEYS = ["classes", "counsellor", "front_office", "roles", "categories", "deadlines_in_working_days"]
@@ -82,6 +82,12 @@ def check_all(kb: Path, config_dir: Path, demo_mode: bool) -> list[Check]:
         add(bool(school.get("school_name")) and bool(campuses), "school.json: school name and campuses",
             f"{school.get('school_name', '?')}, {len(campuses)} campus(es)")
         results.append(_check_website(school, demo_mode))
+        message = str((school.get("fallback") or {}).get("message") or "")
+        missing = [p for p in ("{phone}", "{email}") if p not in message]
+        add(not missing, "school.json: fallback message",
+            "what parents see when the AI cannot answer" if not missing else
+            ("missing" if not message else f"must contain {' and '.join(missing)}") +
+            ' (add "fallback": {"message": "... {phone} ... {email} ..."}; see docs/runbook.md, fallback mode)')
     except FileNotFoundError:
         add(False, "school.json", "file missing")
     except (ValueError, KeyError, TypeError) as e:

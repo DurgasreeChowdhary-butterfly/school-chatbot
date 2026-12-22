@@ -205,36 +205,44 @@ def request_callback(args: dict, ctx) -> dict:
     if problems:
         return {"error": "Some details need fixing. Ask the person about these only.", "problems": problems}
 
+    saved = save_callback(campus, ctx.session, name, mobile, reason)
+    if saved is None:
+        return SAVE_FAILED
+    ref, repeat = saved
+    if repeat:
+        return {"status": "already_registered", "ref": ref,
+                "message": f"This callback request is already registered with reference {ref}. Tell the person "
+                           f"\"Your callback request is already registered, reference {ref}.\" Do not request it again."}
+    return {"status": "created", "ref": ref,
+            "message": "Tell the person the front office will call them back during office hours."}
+
+
+def save_callback(campus: str, session, name: str, mobile: str, reason: str) -> tuple[str, bool] | None:
+    """Save a callback request (already validated) for the front office. Used by the AI tool and by the callback form
+    that works without the AI. Same pattern as create_ticket: check for a repeat (same chat, mobile and reason in the
+    last 10 minutes), save and queue the email in ONE transaction, send after the commit.
+    Returns (reference, True if it was already registered), or None if saving failed (nothing was saved)."""
     front = routing.front_office(campus)
-    key = _session_key(ctx.session.id)
-    # Same pattern as create_ticket: check for a repeat (same mobile and reason from this chat in the last
-    # 10 minutes), save and queue the email in ONE transaction; send after the commit.
+    key = _session_key(session.id)
     try:
         with db.transaction() as conn:
             repeat = _recent_repeat(conn, "callbacks", key,
                                     lambda r: _normal(r["reason"] or "") == _normal(reason or ""), mobile=mobile)
             if repeat:
                 log.info("Same callback request sent again; %s already registered", repeat)
-                return {
-                    "status": "already_registered",
-                    "ref": repeat,
-                    "message": f"This callback request is already registered with reference {repeat}. Tell the "
-                               f"person \"Your callback request is already registered, reference {repeat}.\" "
-                               f"Do not request it again.",
-                }
+                return repeat, True
             row = db.insert("callbacks", {"campus": campus, "name": name, "mobile": mobile, "reason": reason,
-                                          "assigned_to": front["role"], "consent_at": ctx.session.consent_at,
+                                          "assigned_to": front["role"], "consent_at": session.consent_at,
                                           "session_key": key}, conn=conn)
             mail = queue(campus, front, f"Callback request {row['ref']}",
                          f"Callback {row['ref']}\nName: {name}\nMobile: {mobile}\nAbout: {reason or '-'}",
                          row["ref"], "callback", conn=conn)
     except Exception:
         log.exception("Saving the callback request failed; nothing was saved")
-        return SAVE_FAILED
+        return None
     send_queued([mail])  # after the commit, outside the transaction
     log.info("Callback %s requested", row["ref"])
-    return {"status": "created", "ref": row["ref"],
-            "message": "Tell the person the front office will call them back during office hours."}
+    return row["ref"], False
 
 
 HANDLERS = {

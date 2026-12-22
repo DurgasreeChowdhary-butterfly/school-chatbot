@@ -111,6 +111,11 @@ This cannot be undone. Tell the parent it is done.
 - **Red banner "Possible attack on the staff login"**: someone is trying many passwords. You can still log in.
   Tell the person who runs the chat assistant.
 - **Yellow banner "Demo data"**: the page shows test data, not real parents. Do not call these numbers.
+- **Banner "AI is paused until ..."**: the assistant cannot answer questions for a while (its daily limit is used, or
+  the AI service is not working). Parents see the front office phone and email, and can leave their name and number.
+  **What to do:** look at **Callback requests** more often and call those parents back. Expect more phone calls.
+  The banner goes away by itself when the assistant works again (at the latest after midnight). If it stays for
+  more than a day, tell the person who runs the chat assistant.
 
 ---
 

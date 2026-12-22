@@ -8,42 +8,71 @@ server and database are fine (it does not test the AI or email). Then read the l
 
 ---
 
-## 1. The bot says "I'm having trouble right now. Please call the front office."
+## 1. Fallback mode: the AI is not answering
 
-This reply means the AI service did not answer. Visitors still see the front office number, but no enquiries or
-concerns can be saved until it is fixed.
+When the AI fails, is too slow, or today's AI budget is used up, the bot switches to **fallback mode**. Parents see
+the school's wording from `kb/school.json` ("fallback"), filled in with the front office phone, email and office
+hours from `contacts.md`, and a **"Request a call back" form** (name, mobile, short reason, "I agree" to the privacy
+notice). The form works without the AI: requests are saved and the front office gets the usual email. Questions are
+not answered and enquiries or concerns are not taken until the AI works again.
 
-1. Read the log and look for `Provider failed` (section 7):
+**What staff see:** a banner at the top of the staff page: "AI is paused until <time> (India time): <why>. The bot
+is taking callback requests only ...". They should call back the parents in **Callback requests**.
+
+**It switches on** (logged once: `AI is paused until ... the bot is taking callback requests only`) when:
+- today's budget of `AI_DAILY_CALL_LIMIT` AI requests is used (until midnight India time, section 2);
+- the AI says its daily quota is used up (`quota_day`; until midnight India time);
+- the AI says "too many requests" (`rate_limit`; for 1 minute);
+- 3 messages in a row failed (server errors, timeouts or broken answers; for 5 minutes).
+
+After a pause the next message tries the AI again; one good answer ends fallback mode (logged once:
+`AI is working again`). Retries: one quick retry (after half a second) for a server error or timeout, never for
+"too many requests" or a used-up quota. One AI request may take at most `AI_TIMEOUT_SECONDS` (default 15).
+
+1. Read the log (section 7):
    ```bash
-   docker compose logs --since 30m chatbot | grep -i "provider"
+   docker compose logs --since 30m chatbot | grep -iE "AI request failed|AI is paused|AI is working again"
    ```
 2. What the message means:
 
    | Log says | Cause | Fix |
    |---|---|---|
-   | `429 (daily quota used up)` | The AI's daily limit is used | Section 2 |
-   | `429` (without "daily") or `503` | The AI service is busy | Usually passes in minutes (the bot already retries twice). If it lasts an hour, check https://status.cloud.google.com |
-   | `400` / `API key not valid` / `403` | Wrong or cancelled key | Put a valid key in `.env` (`GEMINI_API_KEY`), then restart (section 4) |
+   | `today's AI limit is used up` | `AI_DAILY_CALL_LIMIT` reached | Wait until midnight India time, or raise the limit (section 2) |
+   | `AI request failed (quota_day)` | The AI's own daily quota is used | Section 2 |
+   | `AI request failed (rate_limit)` or `(server)` | The AI service is busy | Usually passes in minutes. If it lasts an hour, check https://status.cloud.google.com |
+   | `(bad_output)` with `API key not valid` / `403` | Wrong or cancelled key | Put a valid key in `.env` (`GEMINI_API_KEY`), then restart (section 4) |
    | `404` / `model ... not found` | The model name is wrong or the model was retired | Set `MODEL_NAME` in `.env` to a current model (https://ai.google.dev/gemini-api/docs/models), restart, run `python scripts/compare_models.py <name> --only 1 2` |
-   | `Gemini request failed: ConnectError` / `getaddrinfo` | The server has no internet | Check the server's network |
-   | `timed out` / `504` | The AI took too long | Try again; if it keeps happening, try another model |
+   | `(server)` with `ConnectError` / `getaddrinfo` | The server has no internet | Check the server's network |
+   | `(timeout)` | The AI took longer than `AI_TIMEOUT_SECONDS` | Usually passes; if it keeps happening, try another model |
    | `Could not create the AI provider` | A setting is missing | Check `LLM_PROVIDER`, `MODEL_NAME` and the key in `.env` |
 
 3. After a fix, check with one message: `python scripts/docker_check.py --url https://<your address>` (it sends one
    chat message and checks the staff login), or ask "What are the school timings?" on the website.
 
-## 2. The AI quota runs out
+**Change the wording** parents see in fallback mode: edit `"fallback"` in `kb/school.json` (`{phone}`, `{email}` and
+`{hours}` are filled in from `contacts.md`), then restart. `scripts/check_kb.py` checks that it is there.
 
-The Gemini **free tier** has a daily limit per model. It resets at **midnight Pacific time** (12:30 or 13:30 in India,
-depending on the time of year). The log says `429 (daily quota used up)`.
+## 2. The daily AI budget and the AI quota
+
+`AI_DAILY_CALL_LIMIT` (default **450**) is the most AI requests the bot makes in one day (India time). One parent
+message usually needs 1 or 2 requests (more when it saves an enquiry). When the limit is reached the bot goes into
+fallback mode until midnight India time, so it stops **before** Google starts refusing. The count is in the database
+(table `ai_usage`), so a restart does not reset it.
+
+The default is about 90% of the Gemini **free tier** for Flash-Lite models (about 500 requests a day and 15 a minute,
+December 2026; check the real numbers in Google AI Studio, they change). Google's own day resets at **midnight
+Pacific time** (12:30 or 13:30 in India), not midnight India time, so on the free tier Google may still refuse in the
+afternoon; the bot then pauses until midnight India time too (`quota_day`). The 15-a-minute limit means a busy
+moment can give `rate_limit` pauses of a minute.
 
 Choose one:
-- **Wait** for the reset. Visitors see "I'm having trouble ... call the front office" until then.
+- **Wait** for midnight India time. Parents can leave callback requests meanwhile.
 - **Switch model for today**: another model has its own limit. Set `MODEL_NAME` in `.env`, restart (section 4).
   Check it first with `python scripts/compare_models.py <model-name> --only 1 2 21` (skips models whose quota is
   used up). Only use models that passed the full test (`docs/test-report.md`).
 - **Move to a paid tier** (the real fix, and required before real parents use the bot): in Google AI Studio, add
-  billing to the project. The key and model stay the same. Set a monthly budget alert there.
+  billing to the project. The key and model stay the same. Set a monthly budget alert there, and raise
+  `AI_DAILY_CALL_LIMIT` in `.env` to match the budget (it then protects the bill instead of the free quota).
 
 Never send real parents' details through the free tier.
 
@@ -121,7 +150,9 @@ What the important lines mean:
 
 | Line | Meaning |
 |---|---|
-| `Provider failed: ...` | The AI did not answer (section 1) |
+| `AI request failed (<kind>): ...` | One AI request did not work (section 1) |
+| `AI is paused until ... callback requests only` | Fallback mode started (section 1); logged once |
+| `AI is working again` | Fallback mode ended |
 | `Email N to <role> failed (try X of 5)` | Email problem (section 3) |
 | `Possible attack on the staff login: ...` | Many wrong staff passwords from many addresses. Wrong attempts are slowed down; nobody is locked out. If it goes on for hours, change `ADMIN_PASSWORD` and restart |
 | `Staff login blocked for client-<code>` | One address typed 5 wrong passwords; it can try again after 15 minutes |

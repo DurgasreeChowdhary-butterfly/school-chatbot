@@ -1,6 +1,7 @@
 """Chat window test in a real (headless) browser. Starts its own server with the FakeLLM.
 Saves screenshots to a temporary folder (docs/screenshots/ with SAVE_SCREENSHOTS=1). Skipped if Playwright is not installed."""
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -171,8 +172,12 @@ def test_staff_page_login_and_status_change(server, browser, shots):
     page.fill("input[name=password]", "browser-test")
     page.click("button[type=submit]")
     page.get_by_role("heading", name="Staff view").wait_for()
-    assert page.locator("#demo").is_visible()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    # The Demo label appears once the page has loaded its data (a moment after the heading), so wait for it.
+    page.locator("#demo").wait_for(state="visible", timeout=10000)
     page.get_by_text("Sample: child is being bullied").wait_for()
+    assert errors == [], errors
 
     page.select_option(f"select[data-ref='{t['ref']}']", "In progress")
     page.get_by_text(f"{t['ref']}: In progress").wait_for()  # confirmation toast
@@ -364,4 +369,41 @@ def test_staff_member_first_login_change_password_who_is_logged_in_and_logout(se
     page.get_by_role("button", name="Log out").click()
     page.get_by_role("heading", name="Staff login").wait_for()
     assert page.request.get(server + "/staff/api/data").status == 401
+    page.close()
+
+
+def test_callback_form_works_on_a_phone_when_the_ai_cannot_answer(server, browser):
+    """Fallback mode: the bot shows the school's contacts (clickable) and a callback form that works without the AI.
+    The form is built without innerHTML, fits a 390px phone screen and explains problems simply."""
+    import json
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    walk_opening_flow(page, server)
+    notice = "- We use your details only to call you back.\n- <b onclick=alert(1)>not bold</b>"
+    page.route("**/chat", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
+        "reply": "Sorry, I can't answer questions right now. Please call the front office on +91 00000 00001 or email "
+                 "frontoffice.campusa@example.com.", "demo": True, "action": "callback_form", "notice": notice})),
+               times=1)
+    page.locator(".sc-form input").fill("What are the fees?")
+    page.locator(".sc-form button").click()
+    page.get_by_role("heading", name="Request a call back").wait_for()
+    reply = bot_messages(page).filter(has_text="can't answer").last
+    assert reply.locator("a[href='tel:+910000000001']").count() == 1
+    assert reply.locator("a[href='mailto:frontoffice.campusa@example.com']").count() == 1
+    form = page.locator(".sc-callback")
+    assert form.locator("[onclick], script").count() == 0     # the notice is shown as text, never run
+    assert no_horizontal_scroll(page) and form.bounding_box()["width"] <= 390
+    assert form.get_by_label("Mobile number").bounding_box()["height"] >= 44
+
+    form.get_by_label("Your name").fill("Meena Parent")
+    form.get_by_label("Mobile number").fill("12345")
+    form.get_by_role("button", name="Request a call back").click()
+    form.locator(".sc-problem", has_text="privacy notice").wait_for()
+    assert "10-digit mobile number" in form.locator(".sc-problem").inner_text()
+
+    form.get_by_label("Mobile number").fill("98765 43210")
+    form.get_by_label("What is it about? (optional)").fill("Fee payment")
+    form.get_by_label("I agree to the privacy notice").check()
+    form.get_by_role("button", name="Request a call back").click()
+    page.get_by_text(re.compile(r"Your callback request is registered, reference C-\d+")).wait_for()
+    assert page.locator(".sc-callback").count() == 0
     page.close()

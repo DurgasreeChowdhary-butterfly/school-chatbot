@@ -143,6 +143,11 @@ CREATE TABLE IF NOT EXISTS staff_accounts (
     last_login_at TEXT,
     password_changed_at TEXT    -- when the person last chose their own password
 );
+-- AI requests per day (India time), for the daily budget (backend/app/ai_guard.py).
+CREATE TABLE IF NOT EXISTS ai_usage (
+    day TEXT PRIMARY KEY,
+    calls INTEGER NOT NULL DEFAULT 0
+);
 -- Small settings the server keeps for itself, e.g. shared_password_off_at (when the shared ADMIN_PASSWORD stopped).
 CREATE TABLE IF NOT EXISTS app_settings (
     name TEXT PRIMARY KEY,
@@ -177,6 +182,9 @@ def init_db(path: Path | str | None = None) -> None:
         DB_PATH = Path(path)
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
+        # WAL: readers never wait for a writer, and a commit does not wait for the disk each time. It stays switched
+        # on in the file. Found with the burst test (50 chats at once), December 2026.
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
         # Databases made before these columns existed get them added.
         for table, new_columns in (("outbox", NEW_OUTBOX_COLUMNS), ("chat_sessions", NEW_SESSION_COLUMNS),
@@ -189,10 +197,18 @@ def init_db(path: Path | str | None = None) -> None:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
+def _open(**options) -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=30, **options)
+    conn.row_factory = sqlite3.Row
+    # With WAL, NORMAL is still safe after a crash (only the last moment before a power cut can be lost, never
+    # damaged) and avoids waiting for the disk on every small write.
+    conn.execute("PRAGMA synchronous=NORMAL")
+    return conn
+
+
 @contextmanager
 def connect():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = _open()
     try:
         yield conn
         conn.commit()
@@ -204,8 +220,7 @@ def connect():
 def transaction():
     """One write transaction that takes the database's write lock at the start (BEGIN IMMEDIATE).
     Two requests doing the same check-then-save run one after the other, even with several server workers."""
-    conn = sqlite3.connect(DB_PATH, isolation_level=None, timeout=30)
-    conn.row_factory = sqlite3.Row
+    conn = _open(isolation_level=None)
     try:
         conn.execute("BEGIN IMMEDIATE")
         try:

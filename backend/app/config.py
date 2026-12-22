@@ -37,6 +37,11 @@ CHAT_LIMIT_PER_SESSION = _int("CHAT_LIMIT_PER_SESSION", 12)
 CHAT_LIMIT_PER_IP = _int("CHAT_LIMIT_PER_IP", 40)
 # Staff logins: how many password checks may run at the same time (each takes about half a second and 16 MiB), and
 # how long an extra login waits for a free place before it gets "busy, please try again". Chat never waits for these.
+# The AI: how long one request may take, and how many requests a day before the bot switches to "callback requests
+# only" (fallback mode) until midnight India time. 450 is 90% of the free tier's 500 a day for Flash-Lite, so the bot
+# stops before Google starts refusing (docs/decisions.md). Raise it on a paid tier.
+AI_TIMEOUT_SECONDS = max(3, _int("AI_TIMEOUT_SECONDS", 15))
+AI_DAILY_CALL_LIMIT = max(1, _int("AI_DAILY_CALL_LIMIT", 450))
 LOGIN_CONCURRENCY = max(1, _int("LOGIN_CONCURRENCY", 2))
 LOGIN_WAIT_SECONDS = max(1, _int("LOGIN_WAIT_SECONDS", 5))
 

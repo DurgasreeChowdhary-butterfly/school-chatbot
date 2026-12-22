@@ -24,7 +24,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 1 | Chat loop with tool calls (max 4 rounds) | DONE | `backend/app/chat_service.py`; `test_chat.py` (unknown_tool..., endless_tool_calls...) | - |
 | 2 | Swappable AI provider layer; only `llm/` imports SDKs | DONE | `backend/app/llm/base.py`, `factory.py`; `test_chat.py` (only_llm_folder_imports_provider_sdks) | - |
 | 3 | FakeLLM for tests | DONE | `llm/fake_provider.py`; used by every test (`tests/conftest.py`) | - |
-| 4 | Gemini provider: message conversion, retry with backoff, quota message | PARTIAL | `llm/gemini_provider.py`; only conversion is tested (`test_chat.py` gemini_message_conversion...). Retry/backoff and the "daily quota used up" message have no test | C |
+| 4 | Gemini provider: message conversion, failure kinds, timeout | DONE | `llm/gemini_provider.py` reports the kind of failure (no retries inside); one quick retry for server errors/timeouts in `chat_service.py`, none for 429; `AI_TIMEOUT_SECONDS` 15; `test_chat.py`, `test_ai_fallback.py` | - |
 | 5 | Anthropic Claude provider | NOT STARTED | `llm/anthropic_provider.py` is a stub that raises `NotImplementedError` | B |
 | 6 | Friendly reply when the AI fails | DONE | `test_chat.py` (provider_failure..., provider_exception..., failed_turn_is_not_remembered) | - |
 | 7 | Contact details copied exactly (email repair, made-up contact check) | DONE | `chat_service.py`; `test_chat.py` (garbled_email..., made_up_contact_...) | - |
@@ -87,11 +87,13 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 64 | `check_kb.py --partial` (claimed in old notes) | NOT STARTED | `check_kb.py` has only `--kb`, `--config`, `--live` (the `--partial` that exists is in `approve_kb.py`, item 39) | C |
 | 65 | Hand-off answers test, 25/25 (claimed) | NOT STARTED | No such test; only 2 hand-off cases in `generate_checks.py` (lines 210, 290) | D |
 | 66 | Duplicate-save protection for enquiries (same "yes" twice in a row, or twice at the same moment x20) | DONE | `enquiry_tools.confirm_enquiry` claims and saves in one transaction (`db.transaction`); `test_duplicate_save.py` (found a real double save before the fix, 21 Dec 2026). Enquiry emails are queued in the same transaction | - |
-| 67 | Burst test (claimed) | NOT STARTED | No burst test; `test_hardening.py` has simple per-session and per-IP limit tests | C |
+| 67 | Burst test | DONE | `test_ai_fallback.py`: 50 chats at once with a slow AI (no errors, rate limit held, each callback saved once) and with a failing AI (all answered by the fallback in about 3 s) | - |
 | 68 | Duplicate-ticket protection (two calls in one turn, resent message, same moment x20; a different concern is still a new ticket) and ticket emails queued in the same transaction; same for callbacks (same mobile and reason) | DONE | `ticket_tools.create_ticket` (same chat + category + tidied text within 10 minutes, one transaction); `test_duplicate_save.py` | - |
 | 69 | For staff testers to decide: same mobile, second enquiry is saved as a note on the first; confirm whether siblings should be separate enquiries | NOT STARTED | `enquiry_tools.confirm_enquiry` matches existing enquiries by campus + mobile only (`test_enquiries.py` duplicate_mobile_adds_a_note...) | A |
 | 70 | Privacy notice: mention that a hashed form of the device's internet address is kept for up to 15 minutes to stop misuse | NOT STARTED | Wording in `docs/decisions.md` (21 Dec 2026); `kb/pilot-campus/privacy_notice.md` is dummy | A |
 | 71 | No personal data in logs: IP addresses and chat ids only as a short one-way code, no phone numbers, emails or names (references instead); Docker logs limited to 3 x 10 MB per service | DONE | `backend/app/logs.py` (also the web server's access log); `docker-compose.yml`; `test_logs_private.py` | - |
+| 72 | Fallback mode when the AI fails or the daily budget is used: school's contacts + callback form without the AI, daily AI budget (`AI_DAILY_CALL_LIMIT`), pause and staff banner | DONE | `backend/app/ai_guard.py`, `fallback.py`, `POST /callback`, widget form; wording in `kb/school.json`; `test_ai_fallback.py`, `test_widget_browser.py` | - |
+| 73 | Check the real free-tier/paid limits in Google AI Studio and set `AI_DAILY_CALL_LIMIT` to match | NOT STARTED | Default 450 is based on forum reports of about 500 a day for Flash-Lite (not the official table) | B |
 
 ## Suggested next 3 build steps from bucket C
 

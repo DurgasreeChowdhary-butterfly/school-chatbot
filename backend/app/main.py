@@ -12,14 +12,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from . import config, contacts, db, jobs, sessions, staff, workdays
-from .chat_service import FALLBACK_REPLY, handle_message
+from . import config, contacts, db, fallback, jobs, sessions, staff, workdays
+from .chat_service import fallback_outcome, handle_message
 from .knowledge import KB_DIR, load_all_campuses
 from .llm.base import LLMProvider
 from .llm.factory import get_provider
 from .logs import setup_logging, short_id
 from .ratelimit import RateLimiter
 from .security import SecurityHeaders
+from .ticket_tools import save_callback
+from .validation import clean_name, clean_text, normalize_mobile
 
 setup_logging()
 log = logging.getLogger("chatbot")
@@ -113,8 +115,19 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     demo: bool
-    action: str | None = None   # "consent": the chat window shows the privacy notice and an "I agree" button
-    notice: str | None = None   # the privacy notice text, sent with action "consent"
+    action: str | None = None   # "consent": privacy notice + "I agree"; "callback_form": the AI cannot answer, so the
+                                # chat window shows the school's contacts and a callback form that works without it
+    notice: str | None = None   # the privacy notice text, sent with action "consent" and "callback_form"
+
+
+class CallbackRequest(BaseModel):
+    """The callback form shown in fallback mode. It never uses the AI."""
+    session_id: SessionId
+    campus: CampusId = "pilot-campus"
+    name: Annotated[str, StringConstraints(max_length=200)] = ""
+    mobile: Annotated[str, StringConstraints(max_length=40)] = ""
+    reason: Annotated[str, StringConstraints(max_length=2000)] = ""
+    agree: bool = False
 
 
 class ConsentRequest(BaseModel):
@@ -208,11 +221,42 @@ def chat(req: ChatRequest, request: Request):
         p = provider()
     except Exception:
         log.exception("Could not create the AI provider")
-        return ChatResponse(reply=FALLBACK_REPLY, demo=config.DEMO_MODE)
-
+        p = None
     try:
-        outcome = handle_message(p, session, req.campus, knowledge, req.message, req.group)
+        outcome = handle_message(p, session, req.campus, knowledge, req.message, req.group) if p else             fallback_outcome(req.campus)
     finally:
         sessions.save(session)  # stored in SQLite, so a restart keeps the conversation
-    notice = privacy_notice(req.campus) if outcome.action == "consent" else None
+    notice = privacy_notice(req.campus) if outcome.action in ("consent", "callback_form") else None
     return ChatResponse(reply=outcome.reply, demo=config.DEMO_MODE, action=outcome.action, notice=notice)
+
+
+@app.post("/callback")
+def callback_request(req: CallbackRequest, request: Request):
+    """Save a callback request from the form shown in fallback mode, without the AI (same save, repeat check and
+    queued email as the AI's request_callback tool). The person agrees to the privacy notice in the form itself."""
+    if blocked := _too_fast(request, req.session_id):
+        return blocked
+    if req.campus not in KNOWLEDGE:
+        return JSONResponse({"reply": "Sorry, I don't have information for that campus yet."}, status_code=400)
+    problems = []
+    name, mobile, reason = clean_name(req.name), normalize_mobile(req.mobile), clean_text(req.reason, 300)
+    if not req.agree:
+        problems.append("Please tick the box to agree to the privacy notice.")
+    if not name:
+        problems.append("Please type your name (letters only).")
+    if not mobile:
+        problems.append("Please type a 10-digit mobile number.")
+    if reason is None:
+        problems.append("Please make the reason shorter (up to 300 characters).")
+    if problems:
+        return JSONResponse({"reply": " ".join(problems), "problems": problems}, status_code=400)
+    session = sessions.get_session(req.session_id)
+    if not session.consent_at:
+        session.consent_at = db.now()
+        sessions.save(session)
+    saved = save_callback(req.campus, session, name, mobile, reason)
+    if saved is None:
+        return JSONResponse({"reply": "Sorry, that did not work. Please try again in a moment."}, status_code=503)
+    ref, repeat = saved
+    reply = fallback.callback_already(ref) if repeat else fallback.callback_saved(name, ref)
+    return {"ok": True, "ref": ref, "already": repeat, "reply": reply, "demo": config.DEMO_MODE}

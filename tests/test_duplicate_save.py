@@ -8,7 +8,6 @@ import threading
 import pytest
 
 from backend.app import db, main
-from backend.app.chat_service import FALLBACK_REPLY
 from backend.app.llm.base import LLMProvider, LLMResult, ToolCall
 from tests.conftest import sid, tool_turn
 
@@ -95,7 +94,7 @@ def race(client, fake, prepare, tool, arguments, message, table, ok, emails=1):
         where = f"round {i + 1} of 20"
         for r in responses:
             assert r is not None and r.status_code == 200, f"{where}: {r and r.status_code}"
-            assert r.json()["reply"] != FALLBACK_REPLY, f"{where}: got the 'I'm having trouble' reply"
+            assert r.json().get("action") != "callback_form", f"{where}: got the fallback (AI not answering) reply"
         assert len(racer.results) == 2, where
         assert {res.get("status") for res in racer.results} <= ok, f"{where}: {racer.results}"
         assert len({res.get("ref") for res in racer.results}) == 1, f"{where}: {racer.results}"

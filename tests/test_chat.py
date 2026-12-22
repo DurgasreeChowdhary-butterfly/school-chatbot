@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from backend.app import config, main
-from backend.app.chat_service import FALLBACK_REPLY
+from backend.app import fallback  # the fallback reply comes from kb/school.json (fallback mode)
 from backend.app.llm.base import LLMResult, Message, ToolCall
 from tests.conftest import chat
 
@@ -62,7 +62,7 @@ def test_history_is_kept_per_session_and_capped(client, fake, monkeypatch):
 
 def test_provider_failure_returns_friendly_message(client, fake):
     fake.add(LLMResult(failed=True, error="429 rate limited"))
-    assert chat(client, "Hello")["reply"] == FALLBACK_REPLY
+    assert chat(client, "Hello")["reply"] == fallback.message("pilot-campus")
 
 
 def test_provider_exception_returns_friendly_message(client, fake):
@@ -70,7 +70,7 @@ def test_provider_exception_returns_friendly_message(client, fake):
         raise RuntimeError("secret stack trace")
     fake.generate = boom
     body = chat(client, "Hello")
-    assert body["reply"] == FALLBACK_REPLY
+    assert body["reply"] == fallback.message("pilot-campus") and body["action"] == "callback_form"
     assert "Traceback" not in str(body)
 
 
@@ -97,7 +97,7 @@ def test_unknown_tool_is_reported_back_to_the_model(client, fake):
 
 def test_endless_tool_calls_stop_with_friendly_message(client, fake):
     fake.add(*[LLMResult(tool_calls=[ToolCall(name="x", arguments={}, id="1")]) for _ in range(10)])
-    assert chat(client, "loop")["reply"] == FALLBACK_REPLY
+    assert chat(client, "loop")["reply"] == fallback.message("pilot-campus")
 
 
 def test_gemini_message_conversion_handles_tool_turns():

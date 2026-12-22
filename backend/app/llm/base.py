@@ -47,6 +47,10 @@ class LLMResult:
     failed: bool = False
     error: str | None = None
     provider_data: Any = None
+    # Why it failed, so chat_service can decide what to do (providers set it; None = unknown, treated as "server"):
+    # "quota_day" (daily quota used up), "rate_limit" (too many requests just now), "server" (5xx, network),
+    # "timeout", "bad_output" (blocked, empty or unreadable answer).
+    kind: str | None = None
 
 
 class LLMProvider(ABC):

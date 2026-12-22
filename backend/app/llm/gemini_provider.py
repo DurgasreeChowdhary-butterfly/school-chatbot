@@ -1,7 +1,6 @@
 """Google Gemini provider, using the official Google Gen AI SDK (package: google-genai).
 This is the only file that imports the Gemini SDK."""
 import logging
-import time
 
 from google import genai
 from google.genai import errors, types
@@ -10,14 +9,23 @@ from .base import LLMProvider, LLMResult, Message, ToolCall, ToolSpec
 
 log = logging.getLogger("chatbot.gemini")
 
-# Errors worth retrying: rate limited (429) and temporary server trouble.
-# Timeouts (504) are not retried, so a visitor never waits minutes for a reply.
-RETRY_CODES = {429, 500, 502, 503}
-RETRY_DELAYS = [2, 6]  # seconds to wait before the 2nd and 3rd attempt
+# This provider does not retry: it says what kind of failure happened (LLMResult.kind) and chat_service decides
+# (one quick retry for server errors and timeouts, none for 429), so a visitor never waits minutes for a reply.
+
+
+def classify(code: int | None, details: str) -> str:
+    """The kind of failure for an HTTP error code from Gemini."""
+    if code == 429:
+        return "quota_day" if "PerDay" in details else "rate_limit"
+    if code in (408, 504):
+        return "timeout"
+    if code is not None and code >= 500:
+        return "server"
+    return "bad_output"  # 400-style errors: the request or answer could not be used
 
 
 class GeminiProvider(LLMProvider):
-    def __init__(self, api_key: str, model: str, timeout_seconds: int = 30, temperature: float | None = None):
+    def __init__(self, api_key: str, model: str, timeout_seconds: int = 15, temperature: float | None = None):
         if not api_key:
             raise ValueError("GEMINI_API_KEY is empty in .env")
         if not model:
@@ -47,24 +55,16 @@ class GeminiProvider(LLMProvider):
         )
         contents = _to_gemini_contents(messages)
 
-        for attempt in range(len(RETRY_DELAYS) + 1):
-            try:
-                response = self._client.models.generate_content(
-                    model=self._model, contents=contents, config=config
-                )
-                return _to_result(response)
-            except errors.APIError as e:
-                # A used-up daily quota will not recover in a few seconds, so don't retry it.
-                daily_quota = "PerDay" in str(e.details)
-                if e.code in RETRY_CODES and not daily_quota and attempt < len(RETRY_DELAYS):
-                    log.warning("Gemini error %s, retrying in %ss", e.code, RETRY_DELAYS[attempt])
-                    time.sleep(RETRY_DELAYS[attempt])
-                    continue
-                note = " (daily quota used up)" if daily_quota else ""
-                return LLMResult(failed=True, error=f"Gemini API error {e.code}{note}: {e.message}")
-            except Exception as e:  # timeouts, network errors
-                return LLMResult(failed=True, error=f"Gemini request failed: {e!r}")
-        return LLMResult(failed=True, error="Gemini: retries used up")
+        try:
+            response = self._client.models.generate_content(model=self._model, contents=contents, config=config)
+            return _to_result(response)
+        except errors.APIError as e:
+            kind = classify(e.code, str(e.details))
+            note = " (daily quota used up)" if kind == "quota_day" else ""
+            return LLMResult(failed=True, kind=kind, error=f"Gemini API error {e.code}{note}: {e.message}")
+        except Exception as e:  # timeouts, network errors
+            kind = "timeout" if "timeout" in type(e).__name__.lower() or "timed out" in str(e).lower() else "server"
+            return LLMResult(failed=True, kind=kind, error=f"Gemini request failed: {e!r}")
 
 
 def _to_gemini_tools(tools: list[ToolSpec] | None):
@@ -117,10 +117,10 @@ def _to_gemini_contents(messages: list[Message]) -> list[types.Content]:
 def _to_result(response) -> LLMResult:
     feedback = response.prompt_feedback
     if feedback and feedback.block_reason:
-        return LLMResult(failed=True, error=f"Gemini blocked the prompt: {feedback.block_reason}")
+        return LLMResult(failed=True, kind="bad_output", error=f"Gemini blocked the prompt: {feedback.block_reason}")
     if not response.candidates or not response.candidates[0].content:
         reason = response.candidates[0].finish_reason if response.candidates else "no candidates"
-        return LLMResult(failed=True, error=f"Gemini returned no answer (finish reason: {reason})")
+        return LLMResult(failed=True, kind="bad_output", error=f"Gemini returned no answer (finish reason: {reason})")
 
     content = response.candidates[0].content
     parts = content.parts or []
@@ -133,7 +133,7 @@ def _to_result(response) -> LLMResult:
     ]
     if not text and not tool_calls:
         return LLMResult(
-            failed=True,
+            failed=True, kind="bad_output",
             error=f"Gemini returned no answer (finish reason: {response.candidates[0].finish_reason})",
         )
     return LLMResult(text=text, tool_calls=tool_calls, provider_data=content)

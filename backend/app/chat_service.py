@@ -1,19 +1,22 @@
 """The chat loop: send the rules + conversation to the AI, run any tools it asks for,
-and return its final reply. Any failure becomes a friendly message."""
+and return its final reply. When the AI fails, is too slow or the day's AI budget is used up, the reply is the
+fallback (the school's contacts and a callback form that works without the AI, see fallback.py)."""
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from datetime import date
 
-from . import routing, sessions, tools, unanswered
-from .llm.base import LLMProvider, Message
+from . import ai_guard, config, fallback, routing, sessions, tools, unanswered
+from .llm.base import LLMProvider, LLMResult, Message
 from .prompts import build_system_prompt
 
 log = logging.getLogger("chatbot")
 
-FALLBACK_REPLY = "I'm having trouble right now. Please call the front office."
 MAX_TOOL_ROUNDS = 4  # stop if the AI keeps asking for tools
+RETRY_KINDS = {"server", "timeout"}   # one quick retry for these; never for rate limits, quota or broken output
+QUICK_RETRY_SECONDS = 0.5
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?:\+91[\s-]*)?(?<!\d)\d{5}[\s-]?\d{5}(?!\d)")
 CONTACT_CHECK = ("Check before sending: your reply contains contact details that are not in the KNOWLEDGE: {found}. "
@@ -48,20 +51,23 @@ def handle_message(
     # Contact details a reply may contain: those in the KNOWLEDGE or typed in the conversation.
     known_text = "\n".join([knowledge, *(m.content for m in conversation)])
 
+    # One turn never takes much longer than two AI timeouts (a try and one retry), even across tool rounds.
+    deadline = time.monotonic() + 2 * config.AI_TIMEOUT_SECONDS + 5
+
     for _ in range(MAX_TOOL_ROUNDS):
-        try:
-            result = provider.generate(system_prompt, conversation, specs)
-        except Exception:
-            log.exception("Provider error")
-            return ChatOutcome(FALLBACK_REPLY, failed=True)
+        if time.monotonic() > deadline:
+            log.error("Gave up: the AI took too long for this message")
+            ai_guard.record_failure("timeout")
+            return fallback_outcome(campus)
+        result = _ask(provider, system_prompt, conversation, specs, deadline)
+        if result is None:          # the AI is paused (daily budget used up, or failing): no AI request was made
+            return fallback_outcome(campus)
         if result.failed:
-            log.error("Provider failed: %s", result.error)
-            return ChatOutcome(FALLBACK_REPLY, failed=True)
+            ai_guard.record_failure(result.kind)
+            return fallback_outcome(campus)
 
         if not result.tool_calls:
-            if not result.text:
-                log.error("Provider returned an empty reply")
-                return ChatOutcome(FALLBACK_REPLY, failed=True)
+            ai_guard.record_success()
             reply = repair_emails(result.text, knowledge)
             # Contact details the AI made up (found in the consistency test): ask once for a corrected reply.
             unknown = unknown_contacts(reply, known_text)
@@ -93,7 +99,35 @@ def handle_message(
             )
 
     log.error("Gave up after %s tool rounds", MAX_TOOL_ROUNDS)
-    return ChatOutcome(FALLBACK_REPLY, failed=True)
+    ai_guard.record_failure("bad_output")
+    return fallback_outcome(campus)
+
+
+def fallback_outcome(campus: str) -> ChatOutcome:
+    """Fallback mode: the school's contacts and the callback form (the chat window shows it for this action)."""
+    return ChatOutcome(fallback.message(campus), action="callback_form", failed=True)
+
+
+def _ask(provider: LLMProvider, system_prompt: str, conversation: list, specs, deadline: float) -> LLMResult | None:
+    """One AI request, with at most one quick retry for a server error or timeout. None if the AI is paused."""
+    for attempt in (1, 2):
+        if not ai_guard.try_start_call():
+            return None
+        try:
+            result = provider.generate(system_prompt, conversation, specs)
+        except Exception:
+            log.exception("AI provider error")
+            result = LLMResult(failed=True, kind="server", error="the provider raised an exception")
+        if not result.failed and not result.text and not result.tool_calls:
+            result = LLMResult(failed=True, kind="bad_output", error="empty reply")
+        if not result.failed:
+            return result
+        log.error("AI request failed (%s): %s", result.kind or "unknown", result.error)
+        if attempt == 1 and result.kind in RETRY_KINDS and time.monotonic() + QUICK_RETRY_SECONDS < deadline:
+            time.sleep(QUICK_RETRY_SECONDS)
+            continue
+        return result
+    return result
 
 
 def repair_emails(reply: str, knowledge: str) -> str:

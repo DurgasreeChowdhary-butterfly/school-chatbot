@@ -305,8 +305,94 @@
       .catch(function () { add("bot", FALLBACK, { error: true }); afterReply(); })
       .then(function () { setBusy(false); });
   }
+  // The callback form shown when the AI cannot answer (fallback mode). It posts to /callback, which never uses the
+  // AI. Built with createElement/textContent only, like every bot message.
+  function field(card, id, label, attrs) {
+    var wrap = document.createElement("label");
+    wrap.className = "sc-field";
+    wrap.setAttribute("for", id);
+    var span = document.createElement("span");
+    span.textContent = label;
+    var inp = document.createElement("input");
+    inp.id = id;
+    for (var k in attrs) inp.setAttribute(k, attrs[k]);
+    wrap.appendChild(span);
+    wrap.appendChild(inp);
+    card.appendChild(wrap);
+    return inp;
+  }
+  function callbackForm(body) {
+    var card = document.createElement("form");
+    card.className = "sc-msg sc-bot sc-card sc-callback";
+    card.noValidate = true;
+    var title = document.createElement("h4");
+    title.textContent = "Request a call back";
+    card.appendChild(title);
+    var uid = "sc-cb-" + Date.now();
+    var name = field(card, uid + "-name", "Your name", { autocomplete: "name", maxlength: "80", required: "" });
+    var mobile = field(card, uid + "-mobile", "Mobile number", { type: "tel", inputmode: "tel", autocomplete: "tel", maxlength: "20", required: "" });
+    var reason = field(card, uid + "-reason", "What is it about? (optional)", { maxlength: "300" });
+    if (body.notice) {
+      var more = document.createElement("details");
+      var summary = document.createElement("summary");
+      summary.textContent = "Privacy notice";
+      more.appendChild(summary);
+      more.appendChild(format(body.notice));
+      card.appendChild(more);
+    }
+    var agreeWrap = document.createElement("label");
+    agreeWrap.className = "sc-agree";
+    var agreeBox = document.createElement("input");
+    agreeBox.type = "checkbox";
+    var agreeText = document.createElement("span");
+    agreeText.textContent = "I agree to the privacy notice";
+    agreeWrap.appendChild(agreeBox);
+    agreeWrap.appendChild(agreeText);
+    card.appendChild(agreeWrap);
+    var problem = document.createElement("p");
+    problem.className = "sc-problem";
+    problem.setAttribute("role", "alert");
+    card.appendChild(problem);
+    var row = document.createElement("div");
+    row.className = "sc-card-actions";
+    var sendBtn2 = document.createElement("button");
+    sendBtn2.type = "submit";
+    sendBtn2.className = "sc-chip";
+    sendBtn2.textContent = "Request a call back";
+    var later = document.createElement("button");
+    later.type = "button";
+    later.className = "sc-chip sc-alt";
+    later.textContent = "Not now";
+    later.onclick = function () { card.remove(); afterReply(); };
+    row.appendChild(sendBtn2);
+    row.appendChild(later);
+    card.appendChild(row);
+    card.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (busy) return;
+      problem.textContent = "";
+      sendBtn2.disabled = true;
+      fetch(API + "/callback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: state.sessionId, campus: state.campus, name: name.value, mobile: mobile.value,
+                               reason: reason.value, agree: agreeBox.checked })
+      })
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          if (res.ok) { card.remove(); add("bot", res.body.reply); afterReply(); }
+          else { problem.textContent = res.body.reply || FALLBACK; sendBtn2.disabled = false; }
+        })
+        .catch(function () { problem.textContent = FALLBACK; sendBtn2.disabled = false; });
+    });
+    msgs.appendChild(card);
+    scrollDown();
+    name.focus();
+    setChips([{ label: "Menu", onClick: showMenu, alt: true }]);
+  }
   // Extra steps the backend can ask for.
   var actions = {
+    callback_form: callbackForm,
     // Privacy notice with "I agree" / "No thanks", shown before any personal details are collected.
     consent: function (body) {
       var card = document.createElement("div");

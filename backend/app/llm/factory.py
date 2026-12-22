@@ -1,6 +1,7 @@
 """Picks the AI provider named by LLM_PROVIDER in .env."""
 import os
 
+from .. import config
 from .base import LLMProvider
 
 
@@ -15,6 +16,7 @@ def get_provider(model_name: str | None = None) -> LLMProvider:
     if name == "gemini":
         from .gemini_provider import GeminiProvider
         return GeminiProvider(api_key=os.getenv("GEMINI_API_KEY", "").strip(), model=model,
+                              timeout_seconds=config.AI_TIMEOUT_SECONDS,
                               temperature=float(temperature) if temperature else None)
     if name == "anthropic":
         from .anthropic_provider import AnthropicProvider

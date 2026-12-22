@@ -5,7 +5,7 @@ import logging
 from fastapi.testclient import TestClient
 
 from backend.app import config, db, main
-from backend.app.chat_service import FALLBACK_REPLY
+from backend.app import fallback  # the fallback reply comes from kb/school.json (fallback mode)
 from backend.app.llm.base import LLMResult, ToolCall
 from backend.app.logs import MaskPhoneFilter, mask_phones
 from tests.conftest import agree, chat, sid, tool_turn
@@ -209,7 +209,7 @@ def test_provider_failure_in_the_middle_of_a_tool_turn(client, fake):
                                             arguments={"name": "Sample Parent", "mobile": "9876543210"}, id="1")]),
              LLMResult(failed=True, error="503 overloaded"))
     body = chat(client, "call me", session_id="midfail")
-    assert body["reply"] == FALLBACK_REPLY
+    assert body["reply"] == fallback.message("pilot-campus") and body["action"] == "callback_form"
 
 
 def test_provider_that_cannot_be_created(client, monkeypatch):
@@ -217,4 +217,4 @@ def test_provider_that_cannot_be_created(client, monkeypatch):
         raise ValueError("GEMINI_API_KEY is empty")
     main.set_provider(None)
     monkeypatch.setattr(main, "get_provider", broken)
-    assert chat(client, "hello")["reply"] == FALLBACK_REPLY
+    assert chat(client, "hello")["action"] == "callback_form"

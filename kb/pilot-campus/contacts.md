@@ -4,6 +4,7 @@
 - Campus: Demo International School, Campus A, 1 Sample Road, Sample City.
 - Office hours: Monday to Friday 8:30 to 16:30, Saturday 8:30 to 13:00. Closed on Sundays except admission season (November to June) when the admission office is open on Sundays 10:00 to 14:00.
 - Front office phone: +91 00000 00001
+- Front office email: frontoffice.campusa@example.com
 - Admission counsellor: Ms. Sample Counsellor, admissions.campusa@example.com, +91 00000 00002
 - Accounts office: accounts.campusa@example.com
 - Transport coordinator: transport.campusa@example.com

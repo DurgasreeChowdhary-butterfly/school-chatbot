@@ -16,7 +16,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
-from . import accounts, config, db, jobs, notify, retention, unanswered
+from . import accounts, ai_guard, config, db, jobs, notify, retention, unanswered
 from .logs import short_id
 from .ratelimit import key_hash
 
@@ -381,6 +381,7 @@ def staff_data(request: Request):
         "email_on": notify.smtp_configured(),
         "test_mode": notify.test_mode(),
         "login_alert": login_alert(),
+        "ai_status": ai_guard.status(),
         "audit": retention.recent_audit(),
         "unanswered": unanswered.open_questions(),
     }

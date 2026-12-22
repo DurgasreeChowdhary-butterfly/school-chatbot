@@ -131,3 +131,16 @@ def test_current_dummy_kb_has_19_things_to_fix_when_live():
     found = problems(ROOT, demo_mode=False)
     assert len(found) == 19, found
     assert any(p.startswith("school.json: website") for p in found)
+
+
+def test_fallback_message_and_front_office_email_are_required(copy):
+    path = copy / "kb" / "school.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["fallback"]["message"] = "Sorry, call the school."
+    path.write_text(json.dumps(data), encoding="utf-8")
+    contacts = copy / "kb" / "pilot-campus" / "contacts.md"
+    contacts.write_text("\n".join(l for l in contacts.read_text(encoding="utf-8").splitlines()
+                                  if "Front office email" not in l), encoding="utf-8")
+    found = problems(copy, demo_mode=True)
+    assert any("fallback message" in p and "{phone}" in p for p in found), found
+    assert any("Front office email" in p for p in found), found
