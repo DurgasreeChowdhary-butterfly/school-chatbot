@@ -289,3 +289,45 @@ PowerShell, or first type `export MSYS_NO_PATHCONV=1` in Git Bash. On a Linux se
 
 **Stop the local test:** `docker compose down` (keeps the data volume). `docker compose down -v` also deletes the
 test database: never run `-v` on the real server.
+
+## 11. Run the 40-question answer test
+
+Run it after every change to the AI's rules (`backend/app/prompts.py`), the model, or the content in `kb/`. It uses
+**real AI calls** (about 1 per question), so run it on a computer with the dummy content and the free-tier key in
+`.env`, never with real parent or child data. No server is needed, and the real database is never touched.
+
+1. Open a terminal in the project folder (`school-chatbot`).
+2. Run all 40 questions:
+   `.venv\Scripts\python.exe scripts\run_test_questions.py`
+   It takes about 6 minutes (8 seconds between questions) and prints each answer as it goes.
+3. Read the last lines: `Automatic checks: 39 pass, 1 fail`, then one line per answer that did not pass, with the
+   reason (for example `missing: portal`).
+4. The answers are saved in `docs/test-runs/regression-<date>-<time>.json` (a new file every time, never overwriting
+   an older run). `<same name>.summary.json` says how many AI calls were used and why the run stopped, if it did.
+5. Read the answers yourself now and then: `.venv\Scripts\python.exe scripts\show_results.py docs\test-runs\<file>.json`.
+6. To re-check a saved run after changing `docs/test-checks.json` (no AI calls):
+   `.venv\Scripts\python.exe scripts\grade_answers.py docs\test-runs\<file>.json`
+
+**Useful options**
+
+| Option | What it does |
+|---|---|
+| `--questions 12` or `--questions 5 6 17` | Only these questions |
+| `--repeat 10` | Ask each question 10 times (to see how often an answer varies) |
+| `--max-calls 150` | Never more than this many real AI calls (default 150). It stops before going over |
+| `--gap 8` | Seconds between questions (default 8; the free tier allows about 15 calls a minute) |
+| `--label after-kb-swap` | A word added to the file name |
+
+Example: `.venv\Scripts\python.exe scripts\run_test_questions.py --questions 12 --repeat 10 --max-calls 12`
+
+**What the verdicts mean:** `pass` (the facts are there), `fail` (something is missing, wrong, or starts with "Yes"
+where the honest answer is no), `fallback` (the AI could not answer, so the bot showed the contacts and the
+callback form: not a judgement of the answer).
+
+**If it stops early:** `Stopped: daily quota` means Google's free daily quota is used up: the answers so far are
+saved; run the rest the next day (after 1:30 pm India time in winter) with `--questions`. `Stopped: max-calls`
+means the limit was reached; raise `--max-calls` only if you have quota left. "Slow down" errors are waited out and
+retried automatically (twice at most).
+
+To compare several models on the same questions: `.venv\Scripts\python.exe scripts\compare_models.py <model> <model>`
+(the same safety rules, one file per model).

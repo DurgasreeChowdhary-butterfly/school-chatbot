@@ -2,38 +2,39 @@
 
 Usage (no server needed; uses LLM_PROVIDER and the API key from .env):
     python scripts/compare_models.py gemini-3.5-flash-lite gemini-3.1-flash-lite
-    python scripts/compare_models.py gemini-3.5-flash-lite --only 5 6 25 --gap 8
+    python scripts/compare_models.py gemini-3.5-flash-lite --questions 5 6 25 --gap 8 --max-calls 20
 
 Each model first gets one tiny test request (retried twice). A model whose daily quota is used up (or that never
-answers) is skipped, so no quota is wasted. A model that hits its quota part-way through is stopped after
-3 failed replies in a row and marked "stopped". Answers are saved to docs/test-runs/compare-<model>.json
-and checked with scripts/grade_answers.py (docs/test-checks.json). Uses a throwaway database.
+answers) is skipped, so no quota is wasted. The questions are then asked with the same safe runner as
+scripts/run_test_questions.py: real AI calls counted and capped per model (--max-calls, default 150), the fallback
+graded "fallback", a clean stop with partial results on a used-up daily quota, and a new timestamped file per model
+(docs/test-runs/regression-compare-<model>-<date>-<time>.json, never overwriting). Uses a throwaway database.
 Dummy data only: never run this with real parent or child data on the free tier."""
 import argparse
-import csv
 import json
 import os
 import sys
 import tempfile
 import time
-import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-# A throwaway database, set before the app is imported.
+# A throwaway database, test mode and no email, set before the app is imported.
 os.environ["DB_PATH"] = str(Path(tempfile.mkdtemp(prefix="compare-models-")) / "compare.db")
+os.environ["TEST_MODE"] = "true"
+os.environ["SMTP_HOST"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.app import main as app_main  # noqa: E402
 from backend.app.llm.base import Message  # noqa: E402
 from backend.app.llm.factory import get_provider  # noqa: E402
-from grade_answers import FALLBACK, grade_run  # noqa: E402
+from grade_answers import grade_run  # noqa: E402
+from run_test_questions import DEFAULT_GAP, DEFAULT_MAX_CALLS, load_questions, new_output_path, run  # noqa: E402
 
-
-BACKOFF = [15, 30]  # seconds before retrying a failed reply (busy servers, timeouts)
+BACKOFF = [15, 30]  # seconds before retrying the test request
 
 
 def probe(provider) -> str | None:
@@ -43,7 +44,7 @@ def probe(provider) -> str | None:
         result = provider.generate("Reply with the single word OK.", [Message(role="user", content="Hello")])
         if not result.failed:
             return None
-        if "daily quota" in (result.error or ""):
+        if result.kind == "quota_day" or "daily quota" in (result.error or ""):
             return "daily quota used up"
         if attempt < len(BACKOFF):
             print(f"   test request failed ({(result.error or '')[:60]}), retrying in {BACKOFF[attempt]}s")
@@ -51,49 +52,15 @@ def probe(provider) -> str | None:
     return (result.error or "no answer")[:120]
 
 
-def ask(client: TestClient, question: str) -> str:
-    """One question in a new chat session; a fallback reply is retried with backoff."""
-    for attempt in range(len(BACKOFF) + 1):
-        r = client.post("/chat", json={"session_id": f"compare-{uuid.uuid4().hex[:12]}", "message": question})
-        body = r.json()
-        reply = body.get("reply", f"HTTP {r.status_code}")
-        if body.get("action"):
-            reply += f" [chat window shows: {body['action']}]"
-        if FALLBACK not in reply or attempt == len(BACKOFF):
-            return reply
-        print(f"   fallback reply, retrying in {BACKOFF[attempt]}s")
-        time.sleep(BACKOFF[attempt])
-    return reply
-
-
-def run_model(client: TestClient, model: str, questions: list[dict], gap: float) -> tuple[list[dict], bool]:
-    """Ask every question in a new chat session. Returns (answers, stopped_early)."""
-    results, fails_in_a_row = [], 0
-    out = ROOT / "docs" / "test-runs" / f"compare-{model}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    for i, q in enumerate(questions):
-        if i:
-            time.sleep(gap)
-        reply = ask(client, q["question"])
-        print(f"   [{q['id']}] {reply[:100]!r}")
-        results.append({**q, "model": model, "reply": reply})
-        out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
-        fails_in_a_row = fails_in_a_row + 1 if FALLBACK in reply else 0
-        if fails_in_a_row >= 3:
-            print("   stopping this model: 3 failed replies in a row (probably its quota)")
-            return results, True
-    return results, False
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("models", nargs="+", help="model names, e.g. gemini-3.5-flash-lite")
-    parser.add_argument("--only", nargs="*", type=int, help="question ids to run")
-    parser.add_argument("--gap", type=float, default=6, help="seconds between questions (free-tier limits)")
+    parser.add_argument("--questions", "--only", nargs="+", default=None, metavar="ID", help="question ids to run")
+    parser.add_argument("--gap", type=float, default=DEFAULT_GAP, help="seconds between questions (free-tier limits)")
+    parser.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS, help="real AI calls allowed per model")
     args = parser.parse_args()
-
-    with open(ROOT / "docs" / "test-questions.csv", encoding="utf-8") as f:
-        questions = [r for r in csv.DictReader(f) if not args.only or int(r["id"]) in args.only]
+    wanted = [int(x) for part in (args.questions or []) for x in part.split(",") if x.strip()]
+    questions = load_questions(ROOT / "docs" / "test-questions.csv", wanted)
 
     table = []
     with TestClient(app_main.app) as client:
@@ -109,16 +76,17 @@ def main() -> None:
                 print(f"   skipped: {reason}")
                 table.append((model, "-", "-", "-", f"skipped: {reason}"))
                 continue
-            app_main.set_provider(provider)
-            app_main.session_limiter.reset()
-            app_main.ip_limiter.reset()
-            results, stopped = run_model(client, model, questions, args.gap)
-            verdicts = [v for v, _ in grade_run(results).values()]
-            status = f"stopped after {len(results)} of {len(questions)}" if stopped else "complete"
-            table.append((model, verdicts.count("pass"), verdicts.count("fail"), verdicts.count("error"), status))
+            label = "compare-" + "".join(c for c in model if c.isalnum() or c in "-_.")
+            out = new_output_path(ROOT / "docs" / "test-runs", label)
+            info = run(client, questions, provider, out, max_calls=args.max_calls, gap=args.gap, model=model)
+            verdicts = [v for v, _ in grade_run(json.loads(out.read_text(encoding="utf-8"))).values()]
+            status = f"stopped after {info['answered']} of {len(questions)}: {info['stopped']}" if info["stopped"] \
+                else "complete"
+            table.append((model, verdicts.count("pass"), verdicts.count("fail"), verdicts.count("fallback"),
+                          f"{status}; {info['ai_calls']} AI calls; {out.name}"))
 
     print()
-    print(f"| Model | Pass (of {len(questions)}) | Fail | Error | Run |")
+    print(f"| Model | Pass (of {len(questions)}) | Fail | Fallback | Run |")
     print("|---|---|---|---|---|")
     for row in table:
         print("| " + " | ".join(str(c) for c in row) + " |")
