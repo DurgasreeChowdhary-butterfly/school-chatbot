@@ -114,7 +114,8 @@ This cannot be undone. Tell the parent it is done.
 - **Banner "AI is paused until ..."**: the assistant cannot answer questions for a while (its daily limit is used, or
   the AI service is not working). Parents see the front office phone and email, and can leave their name and number.
   **What to do:** look at **Callback requests** more often and call those parents back. Expect more phone calls.
-  The banner goes away by itself when the assistant works again (at the latest after midnight). If it stays for
+  The assistant's daily limit resets at about 1:30 pm India time (12:30 pm in summer); the banner says when it
+  will try again (for example "until 1:30 pm today") and goes away by itself. If it stays for
   more than a day, tell the person who runs the chat assistant.
 
 ---

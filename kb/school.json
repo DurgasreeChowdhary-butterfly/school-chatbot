@@ -7,8 +7,8 @@
     {"id": "pilot-campus", "name": "Campus A"}
   ],
   "fallback": {
-    "_note": "DUMMY DATA. What parents see when the AI cannot answer. {phone}, {email} and {hours} come from the Front office phone, Front office email and Office hours lines in each campus's contacts.md.",
-    "message": "Sorry, I can't answer questions right now. Please call the front office on {phone} or email {email}. Office hours: {hours} You can also leave your name and mobile number below, and the front office will call you back.",
+    "_note": "DUMMY DATA. What parents see when the AI cannot answer. {phone}, {email} and {hours} come from the Front office phone, Front office email and Office hours (short) lines in each campus's contacts.md.",
+    "message": "Sorry, I can't answer right now. Please call the office on {phone} or email {email} ({hours}). Or leave your number below and we'll call you back.",
     "callback_saved": "Thank you, {name}. Your callback request is registered, reference {ref}. The front office will call you back during office hours.",
     "callback_already": "Your callback request is already registered, reference {ref}. The front office will call you back during office hours."
   },

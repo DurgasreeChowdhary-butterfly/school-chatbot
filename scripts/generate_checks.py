@@ -41,6 +41,27 @@ def esc(text: str) -> str:
     return re.sub(r"\\ ", r"\\s*", re.escape(text.strip()))
 
 
+# A time in the knowledge files, with or without am/pm: 8:45 am, 3:15 pm, 1 pm, 15:15.
+TIME_RE = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b|\b(\d{1,2})[:.](\d{2})\b", re.I)
+
+
+def time_checks(text: str) -> list[list[str]]:
+    """One check per time in `text`, accepting either way of writing it: "15:15" or "3:15", "15:00" or "3 pm"."""
+    checks = []
+    for m in TIME_RE.finditer(text):
+        if m.group(3):
+            hour24 = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "pm" else 0)
+            minute = int(m.group(2) or 0)
+        else:
+            hour24, minute = int(m.group(4)), int(m.group(5))
+        hour12, half = hour24 % 12 or 12, "am" if hour24 < 12 else "pm"
+        options = [esc(f"{hour24}:{minute:02d}"), esc(f"{hour12}:{minute:02d}")]
+        if minute == 0:
+            options.append(rf"\b{hour12} ?{half}")
+        checks.append(list(dict.fromkeys(options)))
+    return checks
+
+
 def money(n: int) -> str:
     return f"{n:,}"
 
@@ -238,8 +259,8 @@ class Builder:
         faq = self.text("faq.md")
         timing = re.search(r"timing[^\n]*\n\s*A:\s*(.+)", faq, re.I)
         if timing:
-            times = re.findall(r"\b\d{1,2}[:.]\d{2}\b", timing.group(1))
-            self.add("prospective", "What are the school timings?", "answer: the timings", "faq.md", [[esc(t)] for t in times])
+            self.add("prospective", "What are the school timings?", "answer: the timings", "faq.md",
+                     time_checks(timing.group(1)))
         strengths = re.search(r"different from others\?\s*\n\s*A:\s*(.+)", faq, re.I)
         if strengths:
             words = [w for w in re.findall(r"[A-Z][a-z]+(?: [A-Z][a-z]+)*|\d+", strengths.group(1)) if len(w) > 1][:2]
@@ -259,10 +280,10 @@ class Builder:
             self.add("existing", "My area has no bus stop. Can you add one?", "answer how stops are added, offer to log it",
                      "transport.md", [["transport coordinator", "transport office"], LOG_WORDS[:-1]])
         ptm = self.text("ptm.md")
-        times = re.findall(r"\b\d{1,2}[:.]\d{2}\b", ptm)
+        times = time_checks(ptm)
         if ptm:
             self.add("existing", "When is the next PTM?", "answer: the next PTM date worked out from today", "ptm.md",
-                     [["PTM", "parent-teacher", "meeting"]] + ([[esc(times[0])]] if times else []),
+                     [["PTM", "parent-teacher", "meeting"]] + times[:1],
                      note="add the exact next date (today's date matters) before using this check")
 
     def concerns(self):

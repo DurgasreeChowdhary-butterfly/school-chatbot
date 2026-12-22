@@ -42,6 +42,10 @@ CHAT_LIMIT_PER_IP = _int("CHAT_LIMIT_PER_IP", 40)
 # stops before Google starts refusing (docs/decisions.md). Raise it on a paid tier.
 AI_TIMEOUT_SECONDS = max(3, _int("AI_TIMEOUT_SECONDS", 15))
 AI_DAILY_CALL_LIMIT = max(1, _int("AI_DAILY_CALL_LIMIT", 450))
+# The AI provider's quota day: AI_DAILY_CALL_LIMIT is counted per day in this time zone, and a used-up budget or
+# quota pauses the AI until its next midnight. Google's free-tier day runs midnight to midnight in Los Angeles
+# (1:30 pm India time in winter, 12:30 pm in summer). Everything else (logs, saved times, reminders) stays local.
+AI_QUOTA_TZ = os.getenv("AI_QUOTA_TZ", "").strip() or "America/Los_Angeles"
 LOGIN_CONCURRENCY = max(1, _int("LOGIN_CONCURRENCY", 2))
 LOGIN_WAIT_SECONDS = max(1, _int("LOGIN_WAIT_SECONDS", 5))
 

@@ -46,7 +46,7 @@ REQUIRED = {
 }
 # Lines the bot and the code rely on, inside some files.
 REQUIRED_LINES = {
-    "contacts.md": ["Office hours", "Front office phone", "Front office email", "Admission counsellor"],
+    "contacts.md": ["Office hours", "Office hours (short)", "Front office phone", "Front office email", "Admission counsellor"],
     "calendar.md": ["Holidays:"],
 }
 ROUTING_KEYS = ["classes", "counsellor", "front_office", "roles", "categories", "deadlines_in_working_days"]

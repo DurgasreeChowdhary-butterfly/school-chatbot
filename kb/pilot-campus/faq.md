@@ -11,7 +11,7 @@ Q: Do you offer hostel?
 A: No, hostel is not available at this campus.
 
 Q: What is the school's timing?
-A: Classes run from 8:45 to 15:15 for Grade 1 and above. Pre-primary ends at 12:30.
+A: Classes run from 8:45 am to 3:15 pm for Grade 1 and above. Pre-primary ends at 12:30 pm.
 
 Q: When are ID cards, uniforms and books given?
 A: Within the first month of the academic year. For pending items, contact the front office.

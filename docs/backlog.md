@@ -94,6 +94,7 @@ Out of scope for now and not listed: Telugu/Hindi answers, WhatsApp, login/OTP, 
 | 71 | No personal data in logs: IP addresses and chat ids only as a short one-way code, no phone numbers, emails or names (references instead); Docker logs limited to 3 x 10 MB per service | DONE | `backend/app/logs.py` (also the web server's access log); `docker-compose.yml`; `test_logs_private.py` | - |
 | 72 | Fallback mode when the AI fails or the daily budget is used: school's contacts + callback form without the AI, daily AI budget (`AI_DAILY_CALL_LIMIT`), pause and staff banner | DONE | `backend/app/ai_guard.py`, `fallback.py`, `POST /callback`, widget form; wording in `kb/school.json`; `test_ai_fallback.py`, `test_widget_browser.py` | - |
 | 73 | Check the real free-tier/paid limits in Google AI Studio and set `AI_DAILY_CALL_LIMIT` to match | NOT STARTED | Default 450 is based on forum reports of about 500 a day for Flash-Lite (not the official table) | B |
+| 74 | Re-run the 40-question test after the am/pm rule in prompts.py and the am/pm times in kb/ | NOT STARTED | Answer checks accept both forms (`generate_checks.time_checks`, test-checks.json); needs live AI calls | D |
 
 ## Suggested next 3 build steps from bucket C
 

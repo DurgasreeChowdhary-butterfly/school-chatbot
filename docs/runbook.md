@@ -20,8 +20,8 @@ not answered and enquiries or concerns are not taken until the AI works again.
 is taking callback requests only ...". They should call back the parents in **Callback requests**.
 
 **It switches on** (logged once: `AI is paused until ... the bot is taking callback requests only`) when:
-- today's budget of `AI_DAILY_CALL_LIMIT` AI requests is used (until midnight India time, section 2);
-- the AI says its daily quota is used up (`quota_day`; until midnight India time);
+- today's budget of `AI_DAILY_CALL_LIMIT` AI requests is used (until the AI limit resets, about 1:30 pm India time, section 2);
+- the AI says its daily quota is used up (`quota_day`; until the same reset);
 - the AI says "too many requests" (`rate_limit`; for 1 minute);
 - 3 messages in a row failed (server errors, timeouts or broken answers; for 5 minutes).
 
@@ -37,7 +37,7 @@ After a pause the next message tries the AI again; one good answer ends fallback
 
    | Log says | Cause | Fix |
    |---|---|---|
-   | `today's AI limit is used up` | `AI_DAILY_CALL_LIMIT` reached | Wait until midnight India time, or raise the limit (section 2) |
+   | `today's AI limit is used up` | `AI_DAILY_CALL_LIMIT` reached | Wait for the reset (about 1:30 pm India time), or raise the limit (section 2) |
    | `AI request failed (quota_day)` | The AI's own daily quota is used | Section 2 |
    | `AI request failed (rate_limit)` or `(server)` | The AI service is busy | Usually passes in minutes. If it lasts an hour, check https://status.cloud.google.com |
    | `(bad_output)` with `API key not valid` / `403` | Wrong or cancelled key | Put a valid key in `.env` (`GEMINI_API_KEY`), then restart (section 4) |
@@ -54,19 +54,23 @@ After a pause the next message tries the AI again; one good answer ends fallback
 
 ## 2. The daily AI budget and the AI quota
 
-`AI_DAILY_CALL_LIMIT` (default **450**) is the most AI requests the bot makes in one day (India time). One parent
-message usually needs 1 or 2 requests (more when it saves an enquiry). When the limit is reached the bot goes into
-fallback mode until midnight India time, so it stops **before** Google starts refusing. The count is in the database
-(table `ai_usage`), so a restart does not reset it.
+**The AI limit resets at about 1:30 pm India time (12:30 pm from March to early November, when the US is on summer
+time).** That is midnight in Los Angeles, when Google's free-tier day starts again.
+
+`AI_DAILY_CALL_LIMIT` (default **450**) is the most AI requests the bot makes in one **quota day**: midnight to
+midnight in `AI_QUOTA_TZ` (default `America/Los_Angeles`, Google's day; summer time is handled automatically). One
+parent message usually needs 1 or 2 requests (more when it saves an enquiry). When the limit is reached the bot goes
+into fallback mode until the next reset, so it stops **before** Google starts refusing. If Google refuses anyway
+(`quota_day`), the bot also pauses until that reset. The count is in the database (table `ai_usage`, one row per
+quota day), so a restart does not reset it. Everything else (saved times, logs, reminders, "today" for parents)
+stays in India time. If a paid tier or another provider resets at a different time, set `AI_QUOTA_TZ` in `.env`.
 
 The default is about 90% of the Gemini **free tier** for Flash-Lite models (about 500 requests a day and 15 a minute,
-December 2026; check the real numbers in Google AI Studio, they change). Google's own day resets at **midnight
-Pacific time** (12:30 or 13:30 in India), not midnight India time, so on the free tier Google may still refuse in the
-afternoon; the bot then pauses until midnight India time too (`quota_day`). The 15-a-minute limit means a busy
-moment can give `rate_limit` pauses of a minute.
+December 2026; check the real numbers in Google AI Studio, they change). The 15-a-minute limit means a busy moment can
+give `rate_limit` pauses of a minute.
 
 Choose one:
-- **Wait** for midnight India time. Parents can leave callback requests meanwhile.
+- **Wait** for the reset (about 1:30 pm, or 12:30 pm in summer, India time). Parents can leave callback requests meanwhile.
 - **Switch model for today**: another model has its own limit. Set `MODEL_NAME` in `.env`, restart (section 4).
   Check it first with `python scripts/compare_models.py <model-name> --only 1 2 21` (skips models whose quota is
   used up). Only use models that passed the full test (`docs/test-report.md`).

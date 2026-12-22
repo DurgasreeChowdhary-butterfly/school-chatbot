@@ -123,13 +123,9 @@ def test_c_default_daily_limit_is_below_the_free_tier():
     assert config.AI_DAILY_CALL_LIMIT == 450   # free tier about 500 requests a day for Flash-Lite (see decisions)
 
 
-def test_c_budget_switches_to_fallback_before_the_ai_refuses_and_resets_at_midnight_india(client, fake, monkeypatch,
-                                                                                         clock):
-    from backend.app import ai_guard
+def test_c_budget_switches_to_fallback_before_the_ai_refuses(client, fake, monkeypatch):
+    # When the budget resets (Google's quota day, Los Angeles midnight) is tested in tests/test_quota_day.py.
     monkeypatch.setattr(config, "AI_DAILY_CALL_LIMIT", 3)
-    # Start at 10:00 India time, so "midnight" is 14 hours away.
-    day_start = ai_guard.india_midnight_before(time.time())
-    clock(day_start + 10 * 3600 - time.time())
     for n in range(3):
         assert "scripted" in chat(client, f"question {n}", session_id=f"b{n}")["reply"]
     calls = len(fake.calls)
@@ -137,10 +133,6 @@ def test_c_budget_switches_to_fallback_before_the_ai_refuses_and_resets_at_midni
     assert len(fake.calls) == calls, "the AI must not be called once the budget is used"
     with db.connect() as conn:  # restart-safe: the count is in the database
         assert conn.execute("SELECT calls FROM ai_usage").fetchone()[0] == 3
-    clock(14 * 3600 - 60)          # 23:59 India time: still paused
-    assert chat(client, "question 5", session_id="b5")["action"] == "callback_form"
-    clock(120)                     # 00:01 India time: a new day
-    assert "scripted" in chat(client, "question 6", session_id="b6")["reply"]
 
 
 # ---------- (d) fallback mode is logged once and shown to staff ----------

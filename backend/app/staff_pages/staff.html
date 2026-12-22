@@ -148,7 +148,7 @@ async function load() {
   $("#attackBanner").hidden = !a;
   const ai = d.ai_status;
   $("#aiBanner").hidden = !ai;
-  if (ai) $("#aiBanner").textContent = `AI is paused until ${ai.until} (India time): ${ai.why}. The bot is taking callback requests only: parents see the school's phone and email and can leave their number. Please check the callback requests below and call parents back.`;
+  if (ai) $("#aiBanner").textContent = `AI is paused ${ai.resumes}: ${ai.why}. The bot is taking callback requests only: parents see the school's phone and email and can leave their number. Please check the callback requests below and call parents back.`;
   if (a) $("#attackBanner").textContent = `Possible attack on the staff login: ${a.failures} wrong passwords from ${a.addresses} addresses in the last ${a.minutes} minutes. Logins with the right password still work; wrong ones are slowed down. If this continues, tell the person who runs the server.`;
   table("#enquiries", d.enquiries, ["Ref", "Parent", "Child and class", "Mobile", "Visit", "Routed to", "Status", "Logged", "Notes"], e => [
     `<b>${esc(e.ref)}</b>`, esc(e.parent_name), `${esc(e.child_name)} · ${esc(e.class_applying)}`, esc(e.mobile),

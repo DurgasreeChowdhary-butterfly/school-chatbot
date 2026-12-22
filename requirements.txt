@@ -3,3 +3,5 @@ uvicorn
 python-dotenv
 google-genai
 python-multipart
+# Time zones on Windows (zoneinfo needs it there; Linux has its own copy). Used for the AI quota day.
+tzdata

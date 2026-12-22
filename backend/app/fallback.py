@@ -17,7 +17,7 @@ SAFETY_NET = {
     "callback_saved": "Thank you, {name}. Your callback request is registered, reference {ref}.",
     "callback_already": "Your callback request is already registered, reference {ref}.",
 }
-LINES = {"phone": "Front office phone", "email": "Front office email", "hours": "Office hours"}
+LINES = {"phone": "Front office phone", "email": "Front office email", "hours": "Office hours (short)"}
 
 
 class _Blank(dict):

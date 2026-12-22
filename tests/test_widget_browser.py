@@ -407,3 +407,19 @@ def test_callback_form_works_on_a_phone_when_the_ai_cannot_answer(server, browse
     page.get_by_text(re.compile(r"Your callback request is registered, reference C-\d+")).wait_for()
     assert page.locator(".sc-callback").count() == 0
     page.close()
+
+
+def test_fallback_text_fits_without_scrolling_on_a_phone(server, browser):
+    """The real fallback text (built from kb/) is short enough to read at 390px without scrolling inside the chat."""
+    import json
+    from backend.app import fallback
+    text = fallback.message("pilot-campus")
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    walk_opening_flow(page, server)
+    page.route("**/chat", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
+        "reply": text, "demo": True, "action": None})), times=1)
+    msg = show_reply(page, text)
+    height = msg.bounding_box()["height"]
+    area = page.evaluate("document.querySelector('.sc-msgs').clientHeight")
+    assert height <= area / 2, f"the fallback message is {height:.0f}px high in a {area}px chat area"
+    page.close()

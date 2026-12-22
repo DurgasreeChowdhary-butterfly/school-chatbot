@@ -9,6 +9,6 @@
 | Grade 9 to 10 | Rs 18,000 | Rs 35,000 | Rs 26,000 |
 
 - Transport, uniform and books are charged separately.
-- Fee payment: online through the school portal, or at the campus accounts office from 9:00 to 15:00 on working days.
+- Fee payment: online through the school portal, or at the campus accounts office from 9 am to 3 pm on working days.
 - Term fee due dates: 10 June, 10 September, 10 December.
 - Receipts: issued by the accounts office. Parents may request a duplicate at the office.

@@ -1,23 +1,27 @@
 """Keeps the AI from being overused and notices when it is failing. Restart-safe: everything is in SQLite.
 
-- Daily budget: at most AI_DAILY_CALL_LIMIT AI requests per day (India time). When it is reached, the bot switches to
-  fallback mode (contacts + callback form, no AI) until midnight India time, BEFORE the AI provider starts refusing.
-- Failures: a used-up daily quota pauses the AI until midnight India time; "too many requests" pauses it for a
+- Daily budget: at most AI_DAILY_CALL_LIMIT AI requests per QUOTA DAY: midnight to midnight in AI_QUOTA_TZ
+  (default America/Los_Angeles, Google's free-tier day; daylight saving is handled by zoneinfo). That is
+  1:30 pm to 1:30 pm India time in winter and 12:30 pm to 12:30 pm in summer. When the budget is reached, the bot
+  switches to fallback mode (contacts + callback form, no AI) until the next quota midnight, BEFORE Google refuses.
+- Failures: a used-up daily quota pauses the AI until the next quota midnight; "too many requests" pauses it for a
   minute; FAILURES_TO_PAUSE failed chat turns in a row pause it for PAUSE_AFTER_FAILURES_SECONDS. After a pause the
   next chat simply tries again; one success ends fallback mode.
 - Starting and ending fallback mode is logged once each, and the staff page shows a banner (status()).
-
-Note: Google's free-tier day resets at midnight Pacific time, not India time, so on the free tier the AI can still
-refuse in the afternoon (India time); that refusal (quota_day) then also pauses the AI until midnight here."""
+Everything people read (logs, the staff banner) uses India time; only the budget day follows the quota time zone."""
 import logging
 import time
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import config, db, retention
+from .timefmt import twelve_hour
 
 log = logging.getLogger("chatbot.ai")
 
 INDIA = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving time
+DEFAULT_QUOTA_TZ = "America/Los_Angeles"
 FAILURES_TO_PAUSE = 3
 PAUSE_AFTER_FAILURES_SECONDS = 5 * 60
 RATE_LIMIT_PAUSE_SECONDS = 60
@@ -30,17 +34,51 @@ REASONS = {
 UNTIL, REASON, FAILURES = "ai_pause_until", "ai_pause_reason", "ai_failed_turns"  # app_settings names
 
 
+@lru_cache
+def _zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        log.warning("AI_QUOTA_TZ %r is not a time zone; using %s", name, DEFAULT_QUOTA_TZ)
+        return ZoneInfo(DEFAULT_QUOTA_TZ)
+
+
+def quota_zone() -> ZoneInfo:
+    return _zone(config.AI_QUOTA_TZ)
+
+
+def quota_day(ts: float) -> str:
+    """The AI provider's quota day that `ts` falls in, like "2027-01-15"."""
+    return datetime.fromtimestamp(ts, quota_zone()).date().isoformat()
+
+
+def next_quota_reset(ts: float) -> float:
+    """The next midnight in the quota time zone (when the provider's daily quota starts again)."""
+    zone = quota_zone()
+    tomorrow = datetime.fromtimestamp(ts, zone).date() + timedelta(days=1)
+    return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=zone).timestamp()
+
+
 def india_day(ts: float) -> str:
     return datetime.fromtimestamp(ts, INDIA).date().isoformat()
 
 
-def india_midnight_before(ts: float) -> float:
-    day = datetime.fromtimestamp(ts, INDIA)
-    return day.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-
-
-def next_india_midnight(ts: float) -> float:
-    return india_midnight_before(ts) + 24 * 60 * 60
+def resumes_text(until: float, now: float) -> str:
+    """When the AI is tried again, in plain words for the staff page: "until 1:30 pm today", "until 12:30 pm tomorrow",
+    "for about 1 minute", "for about 5 minutes"."""
+    seconds = until - now
+    if seconds <= 90:
+        return "for about 1 minute"
+    if seconds <= 15 * 60:
+        return f"for about {round(seconds / 60)} minutes"
+    end, today = datetime.fromtimestamp(until, INDIA), datetime.fromtimestamp(now, INDIA).date()
+    if end.date() == today:
+        day = "today"
+    elif end.date() == today + timedelta(days=1):
+        day = "tomorrow"
+    else:
+        day = "on " + end.strftime("%d %b").lstrip("0")
+    return f"until {twelve_hour(end)} {day}"
 
 
 def _get(conn, name: str) -> str | None:
@@ -64,9 +102,9 @@ def _pause(conn, until: float, reason: str, now: float) -> bool:
 
 
 def _announce(until: float, reason: str) -> None:
-    when = datetime.fromtimestamp(until, INDIA).strftime("%d %b %H:%M")
-    log.warning("AI is paused until %s India time (%s): the bot is taking callback requests only", when, REASONS[reason])
-    retention.audit("AI paused", f"Until {when} India time: {REASONS[reason]}")
+    when = resumes_text(until, time.time())
+    log.warning("AI is paused %s (India time; %s): the bot is taking callback requests only", when, REASONS[reason])
+    retention.audit("AI paused", f"{when[0].upper()}{when[1:]} (India time): {REASONS[reason]}")
 
 
 def try_start_call() -> bool:
@@ -77,12 +115,12 @@ def try_start_call() -> bool:
         until = _get(conn, UNTIL)
         if until is not None and float(until) > now:
             return False
-        day = india_day(now)
+        day = quota_day(now)
         row = conn.execute("SELECT calls FROM ai_usage WHERE day = ?", (day,)).fetchone()
         if (row["calls"] if row else 0) >= config.AI_DAILY_CALL_LIMIT:
-            midnight = next_india_midnight(now)
-            if _pause(conn, midnight, "budget", now):
-                started = midnight
+            reset = next_quota_reset(now)
+            if _pause(conn, reset, "budget", now):
+                started = reset
         else:
             conn.execute("INSERT INTO ai_usage (day, calls) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET calls = calls + 1",
                          (day,))
@@ -100,7 +138,7 @@ def record_failure(kind: str | None) -> None:
         failed = int(_get(conn, FAILURES) or 0) + 1
         _set(conn, FAILURES, failed)
         if kind == "quota_day":
-            pause = (next_india_midnight(now), "quota")
+            pause = (next_quota_reset(now), "quota")
         elif kind == "rate_limit":
             pause = (now + RATE_LIMIT_PAUSE_SECONDS, "rate_limit")
         elif failed >= FAILURES_TO_PAUSE:
@@ -125,9 +163,10 @@ def status() -> dict | None:
     now = time.time()
     with db.connect() as conn:
         until, reason = _get(conn, UNTIL), _get(conn, REASON)
-        used = conn.execute("SELECT calls FROM ai_usage WHERE day = ?", (india_day(now),)).fetchone()
+        used = conn.execute("SELECT calls FROM ai_usage WHERE day = ?", (quota_day(now),)).fetchone()
     if until is None or float(until) <= now:
         return None
     return {"paused": True, "reason": reason, "why": REASONS.get(reason, reason),
-            "until": datetime.fromtimestamp(float(until), INDIA).strftime("%d %b %H:%M"),
+            "resumes": resumes_text(float(until), now),
+            "until": twelve_hour(datetime.fromtimestamp(float(until), INDIA)),
             "calls_today": used["calls"] if used else 0, "daily_limit": config.AI_DAILY_CALL_LIMIT}
